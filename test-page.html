@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StayVisible — Detection &amp; Compatibility Test Page</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --emerald-bright: #34d399;
+      --danger: #f87171;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    h2 { margin: 0 0 10px; font-size: 15px; text-transform: uppercase; letter-spacing: 0.04em; color: #cbd5e1; }
+    p.lead { margin: 0; color: var(--muted); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+    }
+    .stat-row:last-child { border-bottom: none; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+    .badge {
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .badge-ok { background: rgba(16, 185, 129, 0.16); color: var(--emerald-bright); border: 1px solid rgba(16, 185, 129, 0.4); }
+    .badge-warn { background: rgba(248, 113, 113, 0.16); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.4); }
+    .badge-count { background: #0f172a; color: #e2e8f0; border: 1px solid var(--border); }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 13px;
+    }
+    .hover-box {
+      padding: 14px;
+      border-radius: 9px;
+      border: 1px dashed #475569;
+      background: rgba(15, 23, 42, 0.65);
+      text-align: center;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .hover-box.is-hovered {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.12);
+    }
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    button {
+      padding: 5px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { background: #273449; }
+    .log-box {
+      max-height: 210px;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+    .log-entry { padding: 2px 0; color: #cbd5e1; }
+    .log-entry .time { color: var(--amber); margin-right: 8px; }
+    iframe {
+      width: 100%;
+      height: 150px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #0f172a;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>StayVisible — Live Detection &amp; UX Test Page</h1>
+      <p class="lead">
+        Serve over HTTP (e.g. <code>http://localhost:8080/test-page.html</code>), switch tabs,
+        minimize or click another window, and move the cursor outside the viewport to verify blocking.
+      </p>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Live Polled State (250ms)</h2>
+        <div class="stat-row">
+          <span class="mono">document.hidden</span>
+          <span id="state-hidden" class="badge mono">-</span>
+        </div>
+        <div class="stat-row">
+          <span class="mono">document.webkitHidden</span>
+          <span id="state-webkit-hidden" class="badge mono">-</span>
+        </div>
+        <div class="stat-row">
+          <span class="mono">document.visibilityState</span>
+          <span id="state-visibility" class="badge mono">-</span>
+        </div>
+        <div class="stat-row">
+          <span class="mono">document.hasFocus()</span>
+          <span id="state-focus" class="badge mono">-</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Detected Leak Events</h2>
+        <div class="stat-row"><span class="mono">visibilitychange</span><span id="cnt-visibilitychange" class="badge badge-count mono">0</span></div>
+        <div class="stat-row"><span class="mono">window blur</span><span id="cnt-window-blur" class="badge badge-count mono">0</span></div>
+        <div class="stat-row"><span class="mono">window focus</span><span id="cnt-window-focus" class="badge badge-count mono">0</span></div>
+        <div class="stat-row"><span class="mono">document focusout</span><span id="cnt-doc-focusout" class="badge badge-count mono">0</span></div>
+        <div class="stat-row"><span class="mono">document mouseleave</span><span id="cnt-doc-mouseleave" class="badge badge-count mono">0</span></div>
+        <div class="stat-row"><span class="mono">document mouseout (exit)</span><span id="cnt-doc-mouseout" class="badge badge-count mono">0</span></div>
+        <div class="stat-row"><span class="mono">pointerleave (document)</span><span id="cnt-pointerleave" class="badge badge-count mono">0</span></div>
+      </section>
+
+      <section class="card">
+        <h2>In-Page UX Compatibility</h2>
+        <div class="controls">
+          <div>
+            <label for="ux-input" style="display:block; margin-bottom:4px; color:var(--muted);">
+              Input Focus/Blur Test (should still increment when clicking in/out):
+            </label>
+            <input id="ux-input" type="text" placeholder="Focus here, then click outside">
+            <div style="margin-top:6px; font-size:12px; color:var(--muted);">
+              Input focus: <strong id="cnt-input-focus">0</strong> | Input blur: <strong id="cnt-input-blur">0</strong>
+            </div>
+          </div>
+
+          <div id="hover-box" class="hover-box">
+            Hover over &amp; leave this box<br>
+            <span style="font-size:12px; color:var(--muted);">
+              In-page enter: <strong id="cnt-box-enter">0</strong> | leave/out: <strong id="cnt-box-leave">0</strong>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Embedded Iframe (srcdoc)</h2>
+        <iframe
+          id="test-iframe"
+          title="Embedded visibility test iframe"
+          srcdoc="<!DOCTYPE html><html><body style='margin:0;padding:12px;background:#0f172a;color:#f8fafc;font-family:monospace;font-size:12px;'><div><strong>Iframe Live State</strong></div><div id='out' style='margin-top:6px;'>loading...</div><div id='ev' style='margin-top:6px;color:#94a3b8;'>events: 0</div><script>let c=0;const bump=()=>{c++;document.getElementById('ev').textContent='events: '+c;};document.addEventListener('visibilitychange',bump);window.addEventListener('blur',bump);document.addEventListener('mouseleave',bump);setInterval(()=>{document.getElementById('out').textContent='hidden='+document.hidden+' | state='+document.visibilityState+' | hasFocus='+document.hasFocus();},250);</script></body></html>"
+        ></iframe>
+      </section>
+
+      <section class="card">
+        <h2>Anti-Copy-Paste Bypass Test</h2>
+        <div class="controls">
+          <div
+            id="copy-trap-box"
+            class="hover-box"
+            oncopy="return false"
+            oncut="return false"
+            oncontextmenu="return false"
+            onselectstart="return false"
+            style="text-align:left; user-select:none; -webkit-user-select:none;"
+          >
+            <strong>Protected Text Zone:</strong>
+            Coba block teks ini, klik kanan, atau tekan <code>Ctrl+C</code>. Saat <em>Bypass Anti-Copy-Paste</em> aktif, teks tetap bisa diseleksi, disalin, dan diklik kanan.
+          </div>
+          <input
+            id="paste-trap-input"
+            type="text"
+            placeholder="Paste test input (has JS paste & Ctrl+V traps)"
+            onpaste="return false"
+          >
+          <div style="font-size:12px; color:var(--muted);">
+            Site traps fired (should stay 0 when protected):
+            copy=<strong id="cnt-copy-trap">0</strong> |
+            paste=<strong id="cnt-paste-trap">0</strong> |
+            contextmenu=<strong id="cnt-context-trap">0</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Sample AI Summary &amp; Q&amp;A Content</h2>
+        <p style="margin:0 0 8px; color:#cbd5e1; font-size:13px;">
+          Gunakan bagian ini untuk menguji Google AI Studio floating assistant di pojok kanan bawah (shortcut default: <code>Alt+Shift+S</code>):
+        </p>
+        <div style="padding:10px 12px; border-radius:8px; background:#0f172a; border:1px solid var(--border); font-size:12.5px; color:#e2e8f0;">
+          <strong>Soal Latihan Singkat:</strong><br>
+          1. Protokol web mana yang menyediakan komunikasi dua arah full-duplex di atas satu koneksi TCP: HTTP/1.0 polling atau WebSocket?<br>
+          2. Apa perbedaan utama antara <code>localStorage</code> dan <code>sessionStorage</code> di browser?
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="log-header">
+        <h2 style="margin:0;">Timestamped Event Log</h2>
+        <button id="clear-log-btn" type="button">Clear Log &amp; Counters</button>
+      </div>
+      <div id="event-log" class="log-box">
+        <div class="log-entry" style="color:var(--muted);">Waiting for events...</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const counters = {
+      visibilitychange: 0,
+      windowBlur: 0,
+      windowFocus: 0,
+      docFocusout: 0,
+      docMouseleave: 0,
+      docMouseout: 0,
+      pointerleave: 0,
+      inputFocus: 0,
+      inputBlur: 0,
+      boxEnter: 0,
+      boxLeave: 0,
+      copyTrap: 0,
+      pasteTrap: 0,
+      contextTrap: 0,
+    };
+
+    const logBox = document.getElementById('event-log');
+    let hasLogs = false;
+
+    function addLog(name, detail) {
+      if (!hasLogs) {
+        logBox.textContent = '';
+        hasLogs = true;
+      }
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      const now = new Date().toLocaleTimeString();
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'time';
+      timeSpan.textContent = `[${now}]`;
+      entry.appendChild(timeSpan);
+      entry.appendChild(document.createTextNode(`${name}${detail ? ' — ' + detail : ''}`));
+      logBox.prepend(entry);
+    }
+
+    function updateCounterUi() {
+      document.getElementById('cnt-visibilitychange').textContent = counters.visibilitychange;
+      document.getElementById('cnt-window-blur').textContent = counters.windowBlur;
+      document.getElementById('cnt-window-focus').textContent = counters.windowFocus;
+      document.getElementById('cnt-doc-focusout').textContent = counters.docFocusout;
+      document.getElementById('cnt-doc-mouseleave').textContent = counters.docMouseleave;
+      document.getElementById('cnt-doc-mouseout').textContent = counters.docMouseout;
+      document.getElementById('cnt-pointerleave').textContent = counters.pointerleave;
+      document.getElementById('cnt-input-focus').textContent = counters.inputFocus;
+      document.getElementById('cnt-input-blur').textContent = counters.inputBlur;
+      document.getElementById('cnt-box-enter').textContent = counters.boxEnter;
+      document.getElementById('cnt-box-leave').textContent = counters.boxLeave;
+      document.getElementById('cnt-copy-trap').textContent = counters.copyTrap;
+      document.getElementById('cnt-paste-trap').textContent = counters.pasteTrap;
+      document.getElementById('cnt-context-trap').textContent = counters.contextTrap;
+    }
+
+    function updatePolledState() {
+      const hiddenEl = document.getElementById('state-hidden');
+      hiddenEl.textContent = String(document.hidden);
+      hiddenEl.className = 'badge mono ' + (document.hidden ? 'badge-warn' : 'badge-ok');
+
+      const wkEl = document.getElementById('state-webkit-hidden');
+      const wkVal = document.webkitHidden;
+      wkEl.textContent = String(wkVal);
+      wkEl.className = 'badge mono ' + (wkVal ? 'badge-warn' : 'badge-ok');
+
+      const visEl = document.getElementById('state-visibility');
+      visEl.textContent = String(document.visibilityState);
+      visEl.className = 'badge mono ' + (document.visibilityState === 'visible' ? 'badge-ok' : 'badge-warn');
+
+      const focusEl = document.getElementById('state-focus');
+      const focused = document.hasFocus();
+      focusEl.textContent = String(focused);
+      focusEl.className = 'badge mono ' + (focused ? 'badge-ok' : 'badge-warn');
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      counters.visibilitychange += 1;
+      updateCounterUi();
+      addLog('visibilitychange', `state=${document.visibilityState}, hidden=${document.hidden}`);
+    });
+
+    window.addEventListener('blur', () => {
+      counters.windowBlur += 1;
+      updateCounterUi();
+      addLog('window blur', `hasFocus=${document.hasFocus()}`);
+    });
+
+    window.addEventListener('focus', () => {
+      counters.windowFocus += 1;
+      updateCounterUi();
+      addLog('window focus', `hasFocus=${document.hasFocus()}`);
+    });
+
+    document.addEventListener('focusout', (e) => {
+      counters.docFocusout += 1;
+      updateCounterUi();
+      addLog('document focusout', `target=${e.target?.tagName || 'doc'}`);
+    });
+
+    document.addEventListener('mouseleave', () => {
+      counters.docMouseleave += 1;
+      updateCounterUi();
+      addLog('document mouseleave', 'cursor exited viewport');
+    });
+
+    document.addEventListener('mouseout', (e) => {
+      if (e.relatedTarget === null) {
+        counters.docMouseout += 1;
+        updateCounterUi();
+        addLog('document mouseout', 'relatedTarget=null (viewport exit)');
+      }
+    });
+
+    document.addEventListener('pointerleave', () => {
+      counters.pointerleave += 1;
+      updateCounterUi();
+      addLog('document pointerleave', 'pointer exited viewport');
+    });
+
+    const uxInput = document.getElementById('ux-input');
+    uxInput.addEventListener('focus', () => {
+      counters.inputFocus += 1;
+      updateCounterUi();
+    });
+    uxInput.addEventListener('blur', () => {
+      counters.inputBlur += 1;
+      updateCounterUi();
+    });
+
+    const hoverBox = document.getElementById('hover-box');
+    hoverBox.addEventListener('mouseenter', () => {
+      counters.boxEnter += 1;
+      hoverBox.classList.add('is-hovered');
+      updateCounterUi();
+    });
+    hoverBox.addEventListener('mouseleave', () => {
+      counters.boxLeave += 1;
+      hoverBox.classList.remove('is-hovered');
+      updateCounterUi();
+    });
+
+    const copyTrapBox = document.getElementById('copy-trap-box');
+    const pasteTrapInput = document.getElementById('paste-trap-input');
+
+    copyTrapBox.addEventListener('copy', (e) => {
+      e.preventDefault();
+      counters.copyTrap += 1;
+      updateCounterUi();
+      addLog('site copy trap', 'prevented copy event');
+    });
+    copyTrapBox.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      counters.contextTrap += 1;
+      updateCounterUi();
+      addLog('site contextmenu trap', 'prevented contextmenu');
+    });
+    copyTrapBox.addEventListener('selectstart', (e) => {
+      e.preventDefault();
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'a'].includes(e.key.toLowerCase())) {
+        if (document.activeElement !== pasteTrapInput) {
+          e.preventDefault();
+          counters.copyTrap += 1;
+          updateCounterUi();
+          addLog('site keydown trap', `prevented Ctrl+${e.key.toUpperCase()}`);
+        }
+      }
+    });
+    pasteTrapInput.addEventListener('paste', (e) => {
+      e.preventDefault();
+      counters.pasteTrap += 1;
+      updateCounterUi();
+      addLog('site paste trap', 'prevented paste event');
+    });
+    pasteTrapInput.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        counters.pasteTrap += 1;
+        updateCounterUi();
+        addLog('site paste keydown trap', 'prevented Ctrl+V');
+      }
+    });
+
+    document.getElementById('clear-log-btn').addEventListener('click', () => {
+      for (const key of Object.keys(counters)) {
+        counters[key] = 0;
+      }
+      updateCounterUi();
+      hasLogs = false;
+      logBox.innerHTML = '<div class="log-entry" style="color:var(--muted);">Waiting for events...</div>';
+    });
+
+    updatePolledState();
+    setInterval(updatePolledState, 250);
+  </script>
+</body>
+</html>

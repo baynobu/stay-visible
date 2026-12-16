@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StayVisible — Whitelist &amp; Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="StayVisible icon" width="36" height="36" class="brand-icon">
+        <div>
+          <div class="title-row">
+            <h1>StayVisible</h1>
+            <span class="mode-badge">Whitelist Only</span>
+          </div>
+          <p class="subtitle">Manage protected domains, aggressive detection shields, multi-provider AI, earphone whisper, and backups.</p>
+        </div>
+      </div>
+      <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden></div>
+    </header>
+
+    <main class="grid">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Aggressive Shields</h2>
+            <p class="card-desc">Active only on domains listed in your whitelist.</p>
+          </div>
+        </div>
+        <div class="toggles-list">
+          <label class="toggle-row" for="opt-visibility">
+            <span class="toggle-copy">
+              <span class="toggle-name">Page Visibility API</span>
+              <span class="toggle-desc">Forces <code>hidden = false</code>, <code>visibilityState = "visible"</code>, and blocks <code>visibilitychange</code> / <code>freeze</code>.</span>
+            </span>
+            <span class="switch">
+              <input id="opt-visibility" type="checkbox" data-feature="visibility">
+              <span class="slider" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <label class="toggle-row" for="opt-focus">
+            <span class="toggle-copy">
+              <span class="toggle-name">Focus &amp; Blur Signals</span>
+              <span class="toggle-desc">Spoofs <code>document.hasFocus()</code> and suppresses window-level <code>blur</code>, <code>focus</code>, <code>focusout</code>, and <code>focusin</code>.</span>
+            </span>
+            <span class="switch">
+              <input id="opt-focus" type="checkbox" data-feature="focus">
+              <span class="slider" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <label class="toggle-row" for="opt-mouseleave">
+            <span class="toggle-copy">
+              <span class="toggle-name">Mouse Leave &amp; Viewport Exit</span>
+              <span class="toggle-desc">Blocks viewport-level <code>mouseleave</code>, <code>pointerleave</code>, and cursor-exit <code>mouseout</code> while preserving in-page hover menus.</span>
+            </span>
+            <span class="switch">
+              <input id="opt-mouseleave" type="checkbox" data-feature="mouseLeave">
+              <span class="slider" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <label class="toggle-row" for="opt-copypaste">
+            <span class="toggle-copy">
+              <span class="toggle-name">Bypass Anti-Copy-Paste</span>
+              <span class="toggle-desc">Re-enables text selection, right-click <code>contextmenu</code>, and <code>copy</code>/<code>cut</code>/<code>paste</code> events and <code>Ctrl+C</code>/<code>V</code>/<code>X</code>/<code>A</code> shortcuts.</span>
+            </span>
+            <span class="switch">
+              <input id="opt-copypaste" type="checkbox" data-feature="copyPaste">
+              <span class="slider" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <label class="toggle-row" for="opt-iframes">
+            <span class="toggle-copy">
+              <span class="toggle-name">Embedded Iframes</span>
+              <span class="toggle-desc">Applies enabled shields inside both same-origin and cross-origin iframes on whitelisted pages.</span>
+            </span>
+            <span class="switch">
+              <input id="opt-iframes" type="checkbox" data-feature="iframes">
+              <span class="slider" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <label class="toggle-row" for="opt-ai">
+            <span class="toggle-copy">
+              <span class="toggle-name">AI Page Assistant</span>
+              <span class="toggle-desc">Enables the shortcut-triggered dark navy/violet AI window, silent whisper, and thin highlights on whitelisted pages.</span>
+            </span>
+            <span class="switch">
+              <input id="opt-ai" type="checkbox" data-feature="aiAssistant">
+              <span class="slider" aria-hidden="true"></span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Bulk Add &amp; Backup</h2>
+            <p class="card-desc">Add multiple domains at once (one per line) or import/export JSON.</p>
+          </div>
+        </div>
+
+        <form id="bulk-form" class="bulk-form">
+          <textarea
+            id="bulk-input"
+            class="bulk-textarea"
+            rows="4"
+            placeholder="example.com&#10;https://app.example.org/workspace&#10;localhost:3000"
+            spellcheck="false"
+            aria-label="Bulk domains input"
+          ></textarea>
+          <div class="bulk-actions">
+            <button type="submit" class="btn btn-primary">Add Domains</button>
+            <div class="backup-actions">
+              <button id="export-btn" type="button" class="btn btn-secondary">Export JSON</button>
+              <button id="import-btn" type="button" class="btn btn-secondary">Import JSON</button>
+              <input id="import-file-input" type="file" accept=".json,application/json" hidden>
+            </div>
+          </div>
+          <div id="bulk-feedback" class="feedback" hidden></div>
+        </form>
+
+        <div class="note-box">
+          <strong>Testing locally:</strong> Serve the extension directory over HTTP (for example,
+          <code>python -m http.server 8080</code> or <code>npx serve .</code>), open
+          <code>http://localhost:8080/test-page.html</code>, and whitelist <code>localhost</code> to verify
+          live state readouts, event blocking, anti-copy-paste bypass, iframe protection, and AI page assistant.
+        </div>
+      </section>
+
+      <section class="card card-full">
+        <div class="card-header whitelist-header">
+          <div>
+            <h2>AI Provider, Whisper Audio &amp; Widget Settings</h2>
+            <p class="card-desc">Configure Gemini or OpenAI-compatible providers, earphone TTS whisper, widget appearance, and shortcuts.</p>
+          </div>
+          <span id="ai-key-status" class="key-status-pill is-unset">Not Set</span>
+        </div>
+
+        <form id="ai-key-form" class="ai-key-form" novalidate>
+          <div class="provider-row">
+            <div class="field-group provider-select-group">
+              <label class="field-label" for="ai-provider-select">AI Provider</label>
+              <select id="ai-provider-select" class="select-input">
+                <option value="gemini">Google AI Studio (Gemini)</option>
+                <option value="openai">OpenAI-Compatible (OpenAI / Groq / OpenRouter)</option>
+              </select>
+            </div>
+
+            <div id="ai-openai-url-wrap" class="field-group provider-url-group" hidden>
+              <label class="field-label" for="ai-openai-url-input">OpenAI-Compatible Base URL</label>
+              <div class="custom-model-row">
+                <input
+                  id="ai-openai-url-input"
+                  class="text-input"
+                  type="url"
+                  placeholder="https://api.openai.com/v1"
+                  spellcheck="false"
+                >
+                <button id="apply-openai-url-btn" type="button" class="btn btn-secondary">Apply</button>
+              </div>
+            </div>
+          </div>
+
+          <label id="ai-api-key-label" class="field-label" for="ai-api-key-input">Google AI Studio API Key</label>
+          <div class="ai-key-row">
+            <input
+              id="ai-api-key-input"
+              class="text-input"
+              type="password"
+              placeholder="Enter Gemini API key from Google AI Studio..."
+              autocomplete="off"
+              spellcheck="false"
+            >
+            <button id="toggle-key-vis-btn" type="button" class="btn btn-secondary">Show</button>
+            <button type="submit" class="btn btn-primary">Save Key</button>
+            <button id="test-key-btn" type="button" class="btn btn-secondary">Test Connection</button>
+            <button id="clear-key-btn" type="button" class="btn btn-danger">Clear</button>
+          </div>
+          <div id="ai-key-feedback" class="feedback" hidden></div>
+          <p class="field-hint">
+            Stored isolated per provider in <code>chrome.storage.local</code> (<code>stayvisible_ai_credentials</code>), never injected into webpage scripts, and excluded from JSON export backups.
+          </p>
+        </form>
+
+        <div class="ai-settings-grid">
+          <div class="ai-subcard">
+            <h3>Model &amp; Analysis</h3>
+            <div id="ai-gemini-model-wrap" class="field-group">
+              <label class="field-label" for="ai-model-select">Gemini Model</label>
+              <div class="model-select-row">
+                <select id="ai-model-select" class="select-input">
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recommended)</option>
+                  <option value="gemini-3.8-flash">gemini-3.8-flash (Latest Flash)</option>
+                  <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+                  <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (Pro Reasoning)</option>
+                  <option value="custom">Custom Model ID...</option>
+                </select>
+                <button id="load-models-btn" type="button" class="btn btn-secondary">Load Live Models</button>
+              </div>
+              <div id="ai-custom-model-wrap" class="custom-model-row" hidden>
+                <input
+                  id="ai-custom-model-input"
+                  class="text-input"
+                  type="text"
+                  placeholder="e.g. gemini-3.8-flash"
+                  spellcheck="false"
+                  aria-label="Custom Gemini model ID"
+                >
+                <button id="apply-custom-model-btn" type="button" class="btn btn-secondary">Apply</button>
+              </div>
+            </div>
+
+            <div id="ai-openai-model-wrap" class="field-group" hidden>
+              <label class="field-label" for="ai-openai-model-input">OpenAI-Compatible Model</label>
+              <div class="model-select-row">
+                <input
+                  id="ai-openai-model-input"
+                  class="text-input"
+                  type="text"
+                  placeholder="e.g. gpt-4o-mini or llama-3.3-70b-versatile"
+                  spellcheck="false"
+                >
+                <button id="apply-openai-model-btn" type="button" class="btn btn-secondary">Apply</button>
+                <button id="load-openai-models-btn" type="button" class="btn btn-secondary">Load Live Models</button>
+              </div>
+              <div id="ai-openai-live-wrap" class="field-group" hidden>
+                <select id="ai-openai-live-select" class="select-input" aria-label="Available OpenAI-compatible models"></select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="ai-language-select">Response Language</label>
+              <select id="ai-language-select" class="select-input">
+                <option value="id">Bahasa Indonesia</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+
+            <label class="toggle-row" for="ai-auto-analyze">
+              <span class="toggle-copy">
+                <span class="toggle-name">Auto-analyze when opening widget</span>
+                <span class="toggle-desc">Automatically analyzes the visible page whenever you open the window using the shortcut.</span>
+              </span>
+              <span class="switch">
+                <input id="ai-auto-analyze" type="checkbox">
+                <span class="slider" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <label class="toggle-row" for="ai-use-vision">
+              <span class="toggle-copy">
+                <span class="toggle-name">Include page screenshot (Vision)</span>
+                <span class="toggle-desc">Captures the visible page so math formulas, images, and visual questions are read accurately.</span>
+              </span>
+              <span class="switch">
+                <input id="ai-use-vision" type="checkbox">
+                <span class="slider" aria-hidden="true"></span>
+              </span>
+            </label>
+          </div>
+
+          <div class="ai-subcard">
+            <h3>Earphone Whisper (TTS)</h3>
+            <label class="toggle-row" for="ai-enable-whisper">
+              <span class="toggle-copy">
+                <span class="toggle-name">Enable Earphone Whisper</span>
+                <span class="toggle-desc">Softly speaks the concise answer through your audio output after each analysis.</span>
+              </span>
+              <span class="switch">
+                <input id="ai-enable-whisper" type="checkbox">
+                <span class="slider" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <div class="range-group">
+              <div class="range-header">
+                <label class="field-label" for="ai-whisper-volume">Volume</label>
+                <span id="ai-whisper-volume-label" class="range-value">25%</span>
+              </div>
+              <input id="ai-whisper-volume" type="range" min="0.05" max="1" step="0.05" class="range-input">
+            </div>
+
+            <div class="range-group">
+              <div class="range-header">
+                <label class="field-label" for="ai-whisper-rate">Speed</label>
+                <span id="ai-whisper-rate-label" class="range-value">0.95x</span>
+              </div>
+              <input id="ai-whisper-rate" type="range" min="0.7" max="1.5" step="0.05" class="range-input">
+            </div>
+
+            <div class="range-group">
+              <div class="range-header">
+                <label class="field-label" for="ai-whisper-pitch">Pitch</label>
+                <span id="ai-whisper-pitch-label" class="range-value">0.85</span>
+              </div>
+              <input id="ai-whisper-pitch" type="range" min="0.5" max="1.3" step="0.05" class="range-input">
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="ai-whisper-voice">TTS Voice</label>
+              <select id="ai-whisper-voice" class="select-input">
+                <option value="">Automatic</option>
+              </select>
+            </div>
+
+            <div class="shortcut-actions">
+              <button id="test-whisper-btn" type="button" class="btn btn-secondary">Test Whisper</button>
+              <button id="stop-whisper-btn" type="button" class="btn btn-secondary">Stop</button>
+            </div>
+          </div>
+
+          <div class="ai-subcard">
+            <h3>Widget Appearance</h3>
+            <div class="range-group">
+              <div class="range-header">
+                <label class="field-label" for="ai-widget-opacity">Panel Opacity</label>
+                <span id="ai-widget-opacity-label" class="range-value">96%</span>
+              </div>
+              <input id="ai-widget-opacity" type="range" min="0.35" max="1" step="0.05" class="range-input">
+            </div>
+
+            <label class="toggle-row" for="ai-widget-compact">
+              <span class="toggle-copy">
+                <span class="toggle-name">Compact Panel Width</span>
+                <span class="toggle-desc">Uses a narrower 268px dark navy/violet floating card in the bottom-right corner.</span>
+              </span>
+              <span class="switch">
+                <input id="ai-widget-compact" type="checkbox">
+                <span class="slider" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <div class="field-group">
+              <label class="field-label" for="ai-auto-hide">Auto-Hide After Answer</label>
+              <select id="ai-auto-hide" class="select-input">
+                <option value="0">Off (manual close)</option>
+                <option value="5">5 seconds</option>
+                <option value="10">10 seconds</option>
+                <option value="20">20 seconds</option>
+                <option value="30">30 seconds</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="ai-subcard">
+            <h3>Thin Page Highlight</h3>
+            <label class="toggle-row" for="ai-enable-highlight">
+              <span class="toggle-copy">
+                <span class="toggle-name">Thin Page Highlight</span>
+                <span class="toggle-desc">Optional: marks key clues with CSS Custom Highlights. Keep OFF on strict DOM-integrity exam sites.</span>
+              </span>
+              <span class="switch">
+                <input id="ai-enable-highlight" type="checkbox">
+                <span class="slider" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <div class="two-col-selects">
+              <div class="field-group">
+                <label class="field-label" for="ai-highlight-style">Highlight Style</label>
+                <select id="ai-highlight-style" class="select-input">
+                  <option value="ultra-thin">Ultra Thin</option>
+                  <option value="thin">Thin</option>
+                  <option value="soft">Soft Dashed</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="ai-highlight-color">Highlight Color</label>
+                <select id="ai-highlight-color" class="select-input">
+                  <option value="violet">Violet</option>
+                  <option value="indigo">Indigo</option>
+                  <option value="amber">Amber</option>
+                  <option value="emerald">Emerald</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ai-subcard shortcuts-card">
+          <div class="whitelist-header">
+            <div>
+              <h3>Keyboard Shortcuts</h3>
+              <p class="card-desc">
+                The AI window stays completely hidden until summoned via shortcut or right-click menu. Silent Whisper analyzes and speaks into your earphone without opening the panel.
+              </p>
+            </div>
+            <button id="open-shortcuts-btn" type="button" class="btn btn-secondary">
+              Customize Shortcuts in Chrome
+            </button>
+          </div>
+          <div class="shortcuts-row">
+            <div class="shortcut-box">
+              <span class="shortcut-label">Toggle AI Window</span>
+              <kbd id="shortcut-display" class="shortcut-kbd">Alt+Shift+S</kbd>
+            </div>
+            <div class="shortcut-box">
+              <span class="shortcut-label">Silent Whisper Analyze</span>
+              <kbd id="shortcut-whisper-display" class="shortcut-kbd">Alt+Shift+W</kbd>
+            </div>
+            <div class="shortcut-box">
+              <span class="shortcut-label">Clear Highlights</span>
+              <kbd id="shortcut-clear-hl-display" class="shortcut-kbd">Alt+Shift+H</kbd>
+            </div>
+          </div>
+          <p class="field-hint">
+            Chrome manages extension shortcuts globally at <code>chrome://extensions/shortcuts</code>. Press <code>Esc</code> or the toggle shortcut again to hide the window.
+          </p>
+        </div>
+      </section>
+
+      <section class="card card-full">
+        <div class="card-header whitelist-header">
+          <div class="title-with-count">
+            <h2>Protected Whitelist</h2>
+            <span id="whitelist-count" class="count-badge">0 sites</span>
+          </div>
+          <div class="table-controls">
+            <input
+              id="search-input"
+              class="search-input"
+              type="search"
+              placeholder="Filter domains..."
+              aria-label="Filter whitelisted domains"
+            >
+            <button id="clear-all-btn" type="button" class="btn btn-danger">Clear All</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="whitelist-table">
+            <thead>
+              <tr>
+                <th>Domain</th>
+                <th>Match Patterns</th>
+                <th class="col-actions">Action</th>
+              </tr>
+            </thead>
+            <tbody id="whitelist-tbody"></tbody>
+          </table>
+          <div id="whitelist-empty" class="empty-state" hidden>
+            No whitelisted domains match your filter.
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

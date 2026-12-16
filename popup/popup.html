@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StayVisible</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img class="brand-icon" src="../icons/icon32.png" alt="StayVisible icon" width="24" height="24">
+        <div class="brand-text">
+          <h1 class="brand-title">StayVisible</h1>
+          <span class="mode-badge">Whitelist Only</span>
+        </div>
+      </div>
+      <button id="open-options-btn" class="icon-btn" type="button" title="Manage whitelist &amp; settings" aria-label="Manage settings">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Manage</span>
+      </button>
+    </header>
+
+    <section class="card site-card" aria-label="Current site protection">
+      <div class="site-row">
+        <div class="site-info">
+          <div class="site-label">Current Tab</div>
+          <div id="site-host" class="site-host">Loading...</div>
+          <div id="site-rule" class="site-rule" hidden></div>
+        </div>
+        <button id="site-toggle-btn" class="status-pill is-off" type="button" aria-pressed="false" disabled>
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="site-toggle-label">Not Protected</span>
+        </button>
+      </div>
+      <div id="injection-alert" class="injection-alert" role="alert" hidden>
+        <span id="injection-alert-text" class="injection-alert-text"></span>
+        <button id="grant-access-btn" class="grant-btn" type="button" hidden>Grant Access</button>
+      </div>
+      <div id="reload-banner" class="reload-banner" hidden>
+        <span class="reload-text">Changes apply immediately; reload tab for full <code>document_start</code> coverage.</span>
+        <button id="reload-tab-btn" class="reload-btn" type="button">Reload</button>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Aggressive shields">
+      <div class="section-header">
+        <h2 class="section-title">Aggressive Shields</h2>
+        <span class="section-hint">Applied to whitelisted sites</span>
+      </div>
+      <div class="toggles-list">
+        <label class="toggle-row" for="feat-visibility">
+          <span class="toggle-copy">
+            <span class="toggle-name">Page Visibility API</span>
+            <span class="toggle-desc"><code>hidden</code>, <code>visibilityState</code>, <code>visibilitychange</code></span>
+          </span>
+          <span class="switch">
+            <input id="feat-visibility" type="checkbox" data-feature="visibility">
+            <span class="slider" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row" for="feat-focus">
+          <span class="toggle-copy">
+            <span class="toggle-name">Focus &amp; Blur</span>
+            <span class="toggle-desc"><code>hasFocus()</code>, window <code>blur</code>/<code>focus</code>, <code>focusout</code></span>
+          </span>
+          <span class="switch">
+            <input id="feat-focus" type="checkbox" data-feature="focus">
+            <span class="slider" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row" for="feat-mouseleave">
+          <span class="toggle-copy">
+            <span class="toggle-name">Mouse Leave / Out</span>
+            <span class="toggle-desc">Viewport <code>mouseleave</code>, <code>mouseout</code>, <code>pointerleave</code></span>
+          </span>
+          <span class="switch">
+            <input id="feat-mouseleave" type="checkbox" data-feature="mouseLeave">
+            <span class="slider" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row" for="feat-copypaste">
+          <span class="toggle-copy">
+            <span class="toggle-name">Bypass Anti-Copy-Paste</span>
+            <span class="toggle-desc"><code>copy</code>, <code>paste</code>, <code>contextmenu</code>, <code>user-select</code></span>
+          </span>
+          <span class="switch">
+            <input id="feat-copypaste" type="checkbox" data-feature="copyPaste">
+            <span class="slider" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row" for="feat-iframes">
+          <span class="toggle-copy">
+            <span class="toggle-name">Embedded Iframes</span>
+            <span class="toggle-desc">Protect same-origin &amp; cross-origin iframes</span>
+          </span>
+          <span class="switch">
+            <input id="feat-iframes" type="checkbox" data-feature="iframes">
+            <span class="slider" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row" for="feat-ai">
+          <span class="toggle-copy">
+            <span class="toggle-name">AI Page Assistant</span>
+            <span class="toggle-desc">Shortcut-triggered summary &amp; answer window</span>
+          </span>
+          <span class="switch">
+            <input id="feat-ai" type="checkbox" data-feature="aiAssistant">
+            <span class="slider" aria-hidden="true"></span>
+          </span>
+        </label>
+      </div>
+    </section>
+
+    <section class="card ai-card" aria-label="Google AI Studio Assistant">
+      <div class="section-header">
+        <div class="ai-title-wrap">
+          <h2 class="section-title">AI Assistant</h2>
+          <span id="ai-key-badge" class="ai-key-badge is-unset">Key Unset</span>
+        </div>
+        <kbd id="ai-shortcut-badge" class="kbd-badge">Alt+Shift+S</kbd>
+      </div>
+
+      <div class="ai-actions-row">
+        <span id="ai-shortcut-hint" class="ai-shortcut-hint">Buka/tutup jendela AI lewat shortcut</span>
+        <button id="toggle-key-panel-btn" class="ai-secondary-btn" type="button">
+          API Key
+        </button>
+      </div>
+
+      <form id="popup-key-form" class="popup-key-form" hidden>
+        <div class="add-form">
+          <input
+            id="popup-api-key-input"
+            class="domain-input"
+            type="password"
+            placeholder="Paste Google AI Studio API Key..."
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Google AI Studio API Key"
+          >
+          <button class="add-btn" type="submit">Save</button>
+        </div>
+        <div class="popup-key-footer">
+          <span id="popup-masked-key" class="section-hint">Not configured</span>
+          <div class="popup-key-links">
+            <button id="popup-clear-key-btn" type="button" class="text-link-btn" hidden>Clear</button>
+            <button id="popup-more-ai-btn" type="button" class="text-link-btn">AI, Audio &amp; Model</button>
+          </div>
+        </div>
+      </form>
+      <div id="popup-ai-feedback" class="ai-feedback" hidden></div>
+    </section>
+
+    <section class="card" aria-label="Domain whitelist">
+      <div class="section-header">
+        <h2 class="section-title">Whitelist</h2>
+        <span id="whitelist-count" class="count-badge">0 sites</span>
+      </div>
+
+      <form id="add-domain-form" class="add-form" novalidate>
+        <input
+          id="domain-input"
+          class="domain-input"
+          type="text"
+          placeholder="Add domain or URL, e.g. example.com"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Domain or URL to whitelist"
+        >
+        <button class="add-btn" type="submit">Add</button>
+      </form>
+      <div id="form-error" class="form-error" role="alert" hidden></div>
+
+      <ul id="whitelist-list" class="whitelist-list" aria-live="polite"></ul>
+      <div id="whitelist-empty" class="empty-state" hidden>
+        No sites whitelisted yet. Toggle the current tab above or add a domain.
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
