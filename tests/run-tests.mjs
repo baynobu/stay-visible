@@ -54,12 +54,12 @@ function createMemoryStorage(initial = {}) {
 // ---------------------------------------------------------------------------
 // 1. Manifest & file integrity
 // ---------------------------------------------------------------------------
-test('manifest.json is valid MV3 v1.2.0 with tts, contextMenus, 3 commands, and existing assets', async () => {
+test('manifest.json is valid MV3 v1.3.0 with tts, contextMenus, 3 commands, and existing assets', async () => {
   const raw = await readText('manifest.json');
   const manifest = JSON.parse(raw);
 
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '1.2.0');
+  assert.equal(manifest.version, '1.3.0');
   assert.ok(manifest.permissions.includes('activeTab'));
   assert.ok(manifest.permissions.includes('storage'));
   assert.ok(manifest.permissions.includes('scripting'));
@@ -1042,4 +1042,54 @@ test('scripts/ai-widget.js stays hidden on load, uses stealth DOM, viewport-firs
   assert.equal(silentHlResp.highlightCount, 1);
   assert.equal(mountedHost.style.display, 'none');
   assert.equal(highlightsMap.has('hl-m'), true);
+});
+
+// ---------------------------------------------------------------------------
+// 9. Dedicated providers, auto Base URL, all-questions mode, timeout & widget features
+// ---------------------------------------------------------------------------
+test('dedicated AI providers auto-set base URLs, isolate keys, support all-questions mode and configurable timeout', async () => {
+  const memStorage = createMemoryStorage();
+  globalThis.chrome = {
+    storage: { local: memStorage },
+  };
+
+  const ai = await import('../shared/ai-config.js');
+
+  // Verify dedicated providers and auto base URLs
+  for (const [id, expectedUrl] of [
+    ['groq', 'https://api.groq.com/openai/v1'],
+    ['openrouter', 'https://openrouter.ai/api/v1'],
+    ['deepseek', 'https://api.deepseek.com/v1'],
+    ['mistral', 'https://api.mistral.ai/v1'],
+    ['cerebras', 'https://api.cerebras.ai/v1'],
+  ]) {
+    const preset = ai.getProviderPreset(id);
+    assert.equal(preset.defaultBaseUrl, expectedUrl);
+    assert.equal(preset.lockedBaseUrl, true);
+    assert.equal(ai.isGeminiProvider(id), false);
+
+    await ai.saveAiApiKey(`key-${id}-123456`, id);
+    const creds = await ai.getAiCredentials();
+    const resolved = ai.resolveAiConfig(
+      { ai: { provider: id, requestTimeoutSeconds: 60, autoHideOnAnswerClick: true } },
+      creds
+    );
+    assert.equal(resolved.endpointBase, expectedUrl);
+    assert.equal(resolved.apiKey, `key-${id}-123456`);
+    assert.equal(resolved.requestTimeoutSeconds, 60);
+    assert.equal(resolved.requestTimeoutMs, 60000);
+    assert.equal(resolved.autoHideOnAnswerClick, true);
+  }
+
+  // all-questions prompt mode
+  const allQPayload = ai.buildOpenAiAnalysisPayload({
+    title: 'Ujian Akhir',
+    url: 'https://exam.example/quiz',
+    text: '1. Ibu kota Indonesia? A. Jakarta B. Bandung\n2. 2+2=? A. 3 B. 4',
+    mode: 'all-questions',
+    model: 'llama-3.3-70b-versatile',
+  });
+  assert.equal(allQPayload.ok, true);
+  assert.match(allQPayload.body.messages[0].content, /batch exam and quiz solver/i);
+  assert.match(allQPayload.body.messages[1].content, /SELURUH soal/);
 });
