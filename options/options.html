@@ -149,8 +149,14 @@
             <div class="field-group provider-select-group">
               <label class="field-label" for="ai-provider-select">AI Provider</label>
               <select id="ai-provider-select" class="select-input">
-                <option value="gemini">Google AI Studio (Gemini)</option>
-                <option value="openai">OpenAI-Compatible (OpenAI / Groq / OpenRouter)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI Official</option>
+                <option value="groq">Groq (Ultra-Fast)</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="mistral">Mistral AI</option>
+                <option value="cerebras">Cerebras (Ultra-Fast)</option>
+                <option value="custom">Custom OpenAI-Compatible</option>
               </select>
             </div>
 
@@ -241,6 +247,16 @@
               <select id="ai-language-select" class="select-input">
                 <option value="id">Bahasa Indonesia</option>
                 <option value="en">English</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="ai-request-timeout">Request Timeout</label>
+              <select id="ai-request-timeout" class="select-input">
+                <option value="15">15 seconds (Fast fail)</option>
+                <option value="30">30 seconds</option>
+                <option value="45">45 seconds (Recommended)</option>
+                <option value="60">60 seconds (Vision / Reasoning)</option>
               </select>
             </div>
 
@@ -348,6 +364,17 @@
                 <option value="30">30 seconds</option>
               </select>
             </div>
+
+            <label class="toggle-row" for="ai-auto-hide-on-answer-click">
+              <span class="toggle-copy">
+                <span class="toggle-name">Auto-hide when clicking exam answer</span>
+                <span class="toggle-desc">Automatically hides the AI window as soon as you click an answer option on the exam page.</span>
+              </span>
+              <span class="switch">
+                <input id="ai-auto-hide-on-answer-click" type="checkbox">
+                <span class="slider" aria-hidden="true"></span>
+              </span>
+            </label>
           </div>
 
           <div class="ai-subcard">
