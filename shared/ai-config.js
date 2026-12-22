@@ -26,29 +26,137 @@ export const DEPRECATED_MODEL_MIGRATIONS = Object.freeze({
 export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
+// Dedicated provider presets with automatic base URLs and recommended models.
+export const PROVIDER_PRESETS = Object.freeze({
+  gemini: Object.freeze({
+    id: 'gemini',
+    label: 'Google Gemini',
+    shortLabel: 'Gemini',
+    kind: 'gemini',
+    defaultBaseUrl: GEMINI_API_BASE_URL,
+    defaultModel: DEFAULT_GEMINI_MODEL,
+    recommendedModels: Object.freeze([...RECOMMENDED_MODELS]),
+    keyPlaceholder: 'AIza... (Google AI Studio API Key)',
+    lockedBaseUrl: true,
+  }),
+  openai: Object.freeze({
+    id: 'openai',
+    label: 'OpenAI Official',
+    shortLabel: 'OpenAI',
+    kind: 'openai',
+    defaultBaseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'gpt-4o-mini',
+    recommendedModels: Object.freeze(['gpt-4o-mini', 'gpt-4o', 'o4-mini', 'gpt-4.1-mini']),
+    keyPlaceholder: 'sk-... (OpenAI API Key)',
+    lockedBaseUrl: true,
+  }),
+  groq: Object.freeze({
+    id: 'groq',
+    label: 'Groq (Ultra-Fast)',
+    shortLabel: 'Groq',
+    kind: 'openai',
+    defaultBaseUrl: 'https://api.groq.com/openai/v1',
+    defaultModel: 'llama-3.3-70b-versatile',
+    recommendedModels: Object.freeze([
+      'llama-3.3-70b-versatile',
+      'meta-llama/llama-4-scout-17b-16e-instruct',
+      'llama-3.1-8b-instant',
+      'qwen/qwen3-32b',
+    ]),
+    keyPlaceholder: 'gsk_... (Groq API Key)',
+    lockedBaseUrl: true,
+  }),
+  openrouter: Object.freeze({
+    id: 'openrouter',
+    label: 'OpenRouter',
+    shortLabel: 'OpenRouter',
+    kind: 'openai',
+    defaultBaseUrl: 'https://openrouter.ai/api/v1',
+    defaultModel: 'google/gemini-2.5-flash',
+    recommendedModels: Object.freeze([
+      'google/gemini-2.5-flash',
+      'openai/gpt-4o-mini',
+      'meta-llama/llama-3.3-70b-instruct:free',
+      'deepseek/deepseek-chat-v3-0324:free',
+    ]),
+    keyPlaceholder: 'sk-or-v1-... (OpenRouter API Key)',
+    lockedBaseUrl: true,
+  }),
+  deepseek: Object.freeze({
+    id: 'deepseek',
+    label: 'DeepSeek',
+    shortLabel: 'DeepSeek',
+    kind: 'openai',
+    defaultBaseUrl: 'https://api.deepseek.com/v1',
+    defaultModel: 'deepseek-chat',
+    recommendedModels: Object.freeze(['deepseek-chat', 'deepseek-reasoner']),
+    keyPlaceholder: 'sk-... (DeepSeek API Key)',
+    lockedBaseUrl: true,
+  }),
+  mistral: Object.freeze({
+    id: 'mistral',
+    label: 'Mistral AI',
+    shortLabel: 'Mistral',
+    kind: 'openai',
+    defaultBaseUrl: 'https://api.mistral.ai/v1',
+    defaultModel: 'mistral-small-latest',
+    recommendedModels: Object.freeze([
+      'mistral-small-latest',
+      'pixtral-12b-2409',
+      'mistral-large-latest',
+    ]),
+    keyPlaceholder: 'Mistral API Key...',
+    lockedBaseUrl: true,
+  }),
+  cerebras: Object.freeze({
+    id: 'cerebras',
+    label: 'Cerebras (Ultra-Fast)',
+    shortLabel: 'Cerebras',
+    kind: 'openai',
+    defaultBaseUrl: 'https://api.cerebras.ai/v1',
+    defaultModel: 'llama-3.3-70b',
+    recommendedModels: Object.freeze(['llama-3.3-70b', 'llama3.1-8b', 'qwen-3-32b']),
+    keyPlaceholder: 'csk-... (Cerebras API Key)',
+    lockedBaseUrl: true,
+  }),
+  custom: Object.freeze({
+    id: 'custom',
+    label: 'Custom OpenAI-Compatible',
+    shortLabel: 'Custom',
+    kind: 'openai',
+    defaultBaseUrl: DEFAULT_OPENAI_BASE_URL,
+    defaultModel: DEFAULT_OPENAI_MODEL,
+    recommendedModels: Object.freeze([DEFAULT_OPENAI_MODEL]),
+    keyPlaceholder: 'Bearer API Key...',
+    lockedBaseUrl: false,
+  }),
+});
+
 // Must match the keys in manifest.json "commands".
 export const WIDGET_COMMAND_NAME = 'toggle-ai-widget';
 export const WHISPER_COMMAND_NAME = 'whisper-analyze';
 export const CLEAR_HIGHLIGHTS_COMMAND_NAME = 'clear-highlights';
 
-export const VALID_PROVIDERS = Object.freeze(['gemini', 'openai']);
+export const VALID_PROVIDERS = Object.freeze(Object.keys(PROVIDER_PRESETS));
+export const VALID_REQUEST_TIMEOUT_SECONDS = Object.freeze([15, 30, 45, 60]);
 export const VALID_AUTO_HIDE_SECONDS = Object.freeze([0, 5, 10, 20, 30]);
 export const VALID_HIGHLIGHT_STYLES = Object.freeze(['ultra-thin', 'thin', 'soft']);
 export const VALID_HIGHLIGHT_COLORS = Object.freeze(['violet', 'indigo', 'amber', 'emerald']);
 
 const PROVIDER_SET = new Set(VALID_PROVIDERS);
+const TIMEOUT_SECONDS_SET = new Set(VALID_REQUEST_TIMEOUT_SECONDS);
 const AUTO_HIDE_SET = new Set(VALID_AUTO_HIDE_SECONDS);
 const HIGHLIGHT_STYLE_SET = new Set(VALID_HIGHLIGHT_STYLES);
 const HIGHLIGHT_COLOR_SET = new Set(VALID_HIGHLIGHT_COLORS);
 
-// Default uncalibrated runtime limits for page extraction and LLM REST calls.
+// Default runtime limits for page extraction and LLM REST calls.
 export const AI_LIMITS = Object.freeze({
-  requestTimeoutMs: 28000,
+  requestTimeoutMs: 45000,
   testTimeoutMs: 15000,
-  maxPageChars: 18000,
+  maxPageChars: 24000,
   maxSelectionChars: 4000,
   maxCustomPromptChars: 1000,
-  maxOutputTokens: 1024,
+  maxOutputTokens: 1536,
   maxImageBase64Chars: 4000000,
 });
 
@@ -57,6 +165,8 @@ export const DEFAULT_AI_SETTINGS = Object.freeze({
   model: DEFAULT_GEMINI_MODEL,
   openaiBaseUrl: DEFAULT_OPENAI_BASE_URL,
   openaiModel: DEFAULT_OPENAI_MODEL,
+  providerModels: Object.freeze({}),
+  requestTimeoutSeconds: 45,
   autoAnalyze: true,
   startMinimized: false,
   useVision: true,
@@ -72,6 +182,7 @@ export const DEFAULT_AI_SETTINGS = Object.freeze({
   widgetOpacity: 0.96,
   widgetCompact: false,
   autoHideSeconds: 0,
+  autoHideOnAnswerClick: true,
 });
 
 function clampNumber(value, min, max, fallback) {
@@ -101,12 +212,26 @@ export function normalizeApiKey(raw) {
 }
 
 /**
- * Normalizes provider identifier to 'gemini' or 'openai'.
+ * Normalizes provider identifier to one of VALID_PROVIDERS.
  */
 export function normalizeProvider(raw) {
   return typeof raw === 'string' && PROVIDER_SET.has(raw.trim().toLowerCase())
     ? raw.trim().toLowerCase()
     : DEFAULT_AI_SETTINGS.provider;
+}
+
+/**
+ * Returns the preset configuration for a provider ID.
+ */
+export function getProviderPreset(provider) {
+  return PROVIDER_PRESETS[normalizeProvider(provider)] || PROVIDER_PRESETS.gemini;
+}
+
+/**
+ * Returns true if the provider uses Google Gemini REST format instead of OpenAI-compatible format.
+ */
+export function isGeminiProvider(provider) {
+  return getProviderPreset(provider).kind === 'gemini';
 }
 
 /**
@@ -244,6 +369,21 @@ export function extractAvailableOpenAiModels(data) {
   return result;
 }
 
+function sanitizeProviderModels(rawMap) {
+  const out = {};
+  if (!rawMap || typeof rawMap !== 'object') {
+    return out;
+  }
+  for (const key of VALID_PROVIDERS) {
+    const val = rawMap[key];
+    if (typeof val !== 'string' || !val.trim()) {
+      continue;
+    }
+    out[key] = isGeminiProvider(key) ? normalizeModelId(val) : normalizeOpenAiModelId(val);
+  }
+  return out;
+}
+
 /**
  * Merges and validates non-secret AI settings against defaults.
  */
@@ -251,12 +391,17 @@ export function sanitizeAiSettings(raw) {
   const input = raw && typeof raw === 'object' ? raw : {};
   const language = input.language === 'en' ? 'en' : DEFAULT_AI_SETTINGS.language;
   const autoHideCandidate = Number(input.autoHideSeconds);
+  const timeoutCandidate = Number(input.requestTimeoutSeconds);
 
   return {
     provider: normalizeProvider(input.provider),
     model: normalizeModelId(input.model),
     openaiBaseUrl: normalizeOpenAiBaseUrl(input.openaiBaseUrl),
     openaiModel: normalizeOpenAiModelId(input.openaiModel),
+    providerModels: sanitizeProviderModels(input.providerModels),
+    requestTimeoutSeconds: TIMEOUT_SECONDS_SET.has(timeoutCandidate)
+      ? timeoutCandidate
+      : DEFAULT_AI_SETTINGS.requestTimeoutSeconds,
     autoAnalyze:
       typeof input.autoAnalyze === 'boolean'
         ? input.autoAnalyze
@@ -303,6 +448,10 @@ export function sanitizeAiSettings(raw) {
     autoHideSeconds: AUTO_HIDE_SET.has(autoHideCandidate)
       ? autoHideCandidate
       : DEFAULT_AI_SETTINGS.autoHideSeconds,
+    autoHideOnAnswerClick:
+      typeof input.autoHideOnAnswerClick === 'boolean'
+        ? input.autoHideOnAnswerClick
+        : DEFAULT_AI_SETTINGS.autoHideOnAnswerClick,
   };
 }
 
@@ -341,16 +490,45 @@ export function buildOpenAiModelsUrl(baseUrl) {
 export function resolveAiConfig(settings, rawCredentials) {
   const rawAi = settings && typeof settings === 'object' && settings.ai ? settings.ai : {};
   const sanitized = sanitizeAiSettings(rawAi);
+  const preset = getProviderPreset(sanitized.provider);
   const geminiApiKey = normalizeApiKey(rawCredentials?.apiKey);
   const openaiApiKey = normalizeApiKey(rawCredentials?.openaiApiKey);
+  const providerKeys = { ...(rawCredentials?.providerKeys || {}) };
+  if (geminiApiKey && !providerKeys.gemini) {
+    providerKeys.gemini = geminiApiKey;
+  }
+  if (openaiApiKey && !providerKeys.openai) {
+    providerKeys.openai = openaiApiKey;
+  }
 
-  const isOpenAi = sanitized.provider === 'openai';
-  const activeKey = isOpenAi ? openaiApiKey : geminiApiKey;
-  const activeModel = isOpenAi ? sanitized.openaiModel : sanitized.model;
-  const endpointBase = isOpenAi ? sanitized.openaiBaseUrl : GEMINI_API_BASE_URL;
+  const isGemini = preset.kind === 'gemini';
+  const activeKey = normalizeApiKey(providerKeys[preset.id]);
+
+  let activeModel;
+  if (isGemini) {
+    activeModel = sanitized.providerModels.gemini || sanitized.model || preset.defaultModel;
+  } else if (sanitized.providerModels[preset.id]) {
+    activeModel = sanitized.providerModels[preset.id];
+  } else if (preset.id === 'openai' || preset.id === 'custom') {
+    activeModel = sanitized.openaiModel || preset.defaultModel;
+  } else {
+    activeModel = preset.defaultModel;
+  }
+
+  const endpointBase =
+    isGemini
+      ? GEMINI_API_BASE_URL
+      : preset.lockedBaseUrl
+        ? preset.defaultBaseUrl
+        : sanitized.openaiBaseUrl;
 
   return {
-    provider: sanitized.provider,
+    provider: preset.id,
+    providerLabel: preset.label,
+    providerShortLabel: preset.shortLabel,
+    providerKind: preset.kind,
+    lockedBaseUrl: preset.lockedBaseUrl,
+    recommendedModels: preset.recommendedModels,
     apiKeyStatus: activeKey ? 'set' : 'unset',
     apiKey: activeKey,
     maskedApiKey: maskApiKey(activeKey),
@@ -360,9 +538,12 @@ export function resolveAiConfig(settings, rawCredentials) {
     maskedOpenAiKey: maskApiKey(openaiApiKey),
     model: sanitized.model,
     activeModel,
-    openaiBaseUrl: sanitized.openaiBaseUrl,
-    openaiModel: sanitized.openaiModel,
+    openaiBaseUrl: endpointBase,
+    openaiModel: isGemini ? sanitized.openaiModel : activeModel,
+    providerModels: sanitized.providerModels,
     endpointBase,
+    requestTimeoutSeconds: sanitized.requestTimeoutSeconds,
+    requestTimeoutMs: sanitized.requestTimeoutSeconds * 1000,
     autoAnalyze: sanitized.autoAnalyze,
     startMinimized: sanitized.startMinimized,
     useVision: sanitized.useVision,
@@ -378,18 +559,18 @@ export function resolveAiConfig(settings, rawCredentials) {
     widgetOpacity: sanitized.widgetOpacity,
     widgetCompact: sanitized.widgetCompact,
     autoHideSeconds: sanitized.autoHideSeconds,
+    autoHideOnAnswerClick: sanitized.autoHideOnAnswerClick,
     sources: {
-      endpointBase: isOpenAi
-        ? typeof rawAi.openaiBaseUrl === 'string' && rawAi.openaiBaseUrl.trim()
+      endpointBase:
+        !isGemini && !preset.lockedBaseUrl && typeof rawAi.openaiBaseUrl === 'string' && rawAi.openaiBaseUrl.trim()
           ? 'chrome.storage.local'
-          : 'default'
-        : 'default',
+          : 'default',
       apiKey: activeKey ? 'chrome.storage.local' : 'unset',
-      model: isOpenAi
-        ? typeof rawAi.openaiModel === 'string' && rawAi.openaiModel.trim()
-          ? 'chrome.storage.local'
-          : 'default'
-        : typeof rawAi.model === 'string' && rawAi.model.trim()
+      model:
+        sanitized.providerModels[preset.id] ||
+        (isGemini
+          ? typeof rawAi.model === 'string' && rawAi.model.trim()
+          : typeof rawAi.openaiModel === 'string' && rawAi.openaiModel.trim())
           ? 'chrome.storage.local'
           : 'default',
       autoAnalyze:
@@ -466,7 +647,9 @@ function preparePromptParts({
   includeHighlights = false,
 } = {}) {
   const normalizedMode =
-    mode === 'summary' || mode === 'question' || mode === 'smart' ? mode : 'smart';
+    mode === 'summary' || mode === 'question' || mode === 'all-questions' || mode === 'smart'
+      ? mode
+      : 'smart';
   const promptTrimmed = truncateText(customPrompt, AI_LIMITS.maxCustomPromptChars).value;
 
   if (normalizedMode === 'question' && !promptTrimmed) {
@@ -515,6 +698,18 @@ function preparePromptParts({
       'If neither the screenshot nor the text contains sufficient information to answer, state that explicitly rather than guessing.',
       langHint,
     ];
+  } else if (normalizedMode === 'all-questions') {
+    systemInstructionParts = [
+      'You are StayVisible AI, a high-precision batch exam and quiz solver.',
+      'Inspect BOTH the extracted webpage text and attached screenshot (if present).',
+      'Identify EVERY numbered or distinct question, quiz item, or multiple-choice problem present on the page.',
+      'For each question found, output one concise numbered line in order starting with the final answer in bold:',
+      '1. **Jawaban: <huruf opsi / nilai tepat>** — <alasan atau langkah singkat 1 kalimat>',
+      '2. **Jawaban: <huruf opsi / nilai tepat>** — <alasan atau langkah singkat 1 kalimat>',
+      'Format math expressions cleanly in plain Unicode text without raw LaTeX backslashes.',
+      'Do not skip questions and do not include introductory filler or website navigation text.',
+      langHint,
+    ];
   } else {
     systemInstructionParts = [
       'You are StayVisible AI, a direct and concise webpage assistant.',
@@ -551,6 +746,10 @@ function preparePromptParts({
     sections.push(`Permintaan/Pertanyaan Pengguna:\n${promptTrimmed}`);
   } else if (normalizedMode === 'summary') {
     sections.push('Tugas: Buat ringkasan inti dan poin penting dari halaman ini.');
+  } else if (normalizedMode === 'all-questions') {
+    sections.push(
+      'Tugas: Analisis SELURUH soal/pertanyaan yang ada pada halaman ini dari awal sampai akhir secara berurutan. Tulis jawaban singkat dan tepat untuk setiap nomor.'
+    );
   } else {
     sections.push(
       'Tugas: Jika ada soal/pertanyaan pada screenshot atau teks halaman, langsung tulis pilihan/jawaban yang paling benar pada baris pertama lalu penjelasan singkat. Abaikan banner/navigasi situs.'
@@ -870,25 +1069,49 @@ export async function getAiCredentials() {
   const raw = stored?.[AI_CREDENTIALS_STORAGE_KEY];
   const apiKey = normalizeApiKey(raw?.apiKey);
   const openaiApiKey = normalizeApiKey(raw?.openaiApiKey);
+  const providerKeys = {};
+  if (raw?.providerKeys && typeof raw.providerKeys === 'object') {
+    for (const key of VALID_PROVIDERS) {
+      const normalized = normalizeApiKey(raw.providerKeys[key]);
+      if (normalized) {
+        providerKeys[key] = normalized;
+      }
+    }
+  }
+  if (apiKey && !providerKeys.gemini) {
+    providerKeys.gemini = apiKey;
+  }
+  if (openaiApiKey && !providerKeys.openai) {
+    providerKeys.openai = openaiApiKey;
+  }
   return {
     apiKey,
     openaiApiKey,
+    providerKeys,
     updatedAt: typeof raw?.updatedAt === 'string' ? raw.updatedAt : null,
   };
 }
 
 /**
- * Saves or clears the API key for a given provider ('gemini' or 'openai') in chrome.storage.local.
+ * Saves or clears the API key for a given provider in chrome.storage.local.
  */
 export async function saveAiApiKey(rawKey, provider = 'gemini') {
   const targetProvider = normalizeProvider(provider);
   const normalized = normalizeApiKey(rawKey);
   const current = await getAiCredentials();
 
+  const nextProviderKeys = { ...(current.providerKeys || {}) };
+  if (normalized) {
+    nextProviderKeys[targetProvider] = normalized;
+  } else {
+    delete nextProviderKeys[targetProvider];
+  }
+
   const nextGemini = targetProvider === 'gemini' ? normalized : current.apiKey;
   const nextOpenAi = targetProvider === 'openai' ? normalized : current.openaiApiKey;
+  const hasAnyKey = Boolean(nextGemini || nextOpenAi || Object.keys(nextProviderKeys).length > 0);
 
-  if (!nextGemini && !nextOpenAi) {
+  if (!hasAnyKey) {
     await chrome.storage.local.remove(AI_CREDENTIALS_STORAGE_KEY);
   } else {
     const record = { updatedAt: new Date().toISOString() };
@@ -898,10 +1121,13 @@ export async function saveAiApiKey(rawKey, provider = 'gemini') {
     if (nextOpenAi) {
       record.openaiApiKey = nextOpenAi;
     }
+    if (Object.keys(nextProviderKeys).length > 0) {
+      record.providerKeys = nextProviderKeys;
+    }
     await chrome.storage.local.set({ [AI_CREDENTIALS_STORAGE_KEY]: record });
   }
 
-  const activeKey = targetProvider === 'openai' ? nextOpenAi : nextGemini;
+  const activeKey = nextProviderKeys[targetProvider] || null;
   return {
     provider: targetProvider,
     apiKeyStatus: activeKey ? 'set' : 'unset',
