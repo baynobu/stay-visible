@@ -7,7 +7,9 @@ import {
 } from '../shared/config.js';
 import {
   clearAiApiKey,
+  getProviderPreset,
   normalizeApiKey,
+  normalizeProvider,
   saveAiApiKey,
 } from '../shared/ai-config.js';
 
@@ -205,8 +207,10 @@ function renderFeatures() {
 }
 
 function renderAiCard() {
-  const isOpenAi = currentAiStatus?.provider === 'openai';
-  const providerLabel = isOpenAi ? 'OpenAI-Compatible' : 'Google AI Studio';
+  const provider = normalizeProvider(currentAiStatus?.provider);
+  const preset = getProviderPreset(provider);
+  const providerLabel = currentAiStatus?.providerLabel || preset.label;
+  const providerShortLabel = currentAiStatus?.providerShortLabel || preset.shortLabel;
   const activeModel = currentAiStatus?.activeModel || currentAiStatus?.model || '';
   const isKeySet = currentAiStatus?.apiKeyStatus === 'set';
 
@@ -220,13 +224,11 @@ function renderAiCard() {
     ? `Shortcut: ${shortcut}`
     : 'Atur shortcut di chrome://extensions/shortcuts';
 
-  popupApiKeyInput.placeholder = isOpenAi
-    ? 'Paste OpenAI-Compatible API Key...'
-    : 'Paste Google AI Studio API Key...';
+  popupApiKeyInput.placeholder = preset.keyPlaceholder || `Paste ${providerLabel} API Key...`;
   popupApiKeyInput.setAttribute('aria-label', `${providerLabel} API Key`);
 
   popupMaskedKey.textContent = isKeySet
-    ? `${isOpenAi ? 'OpenAI' : 'Gemini'}: ${currentAiStatus.maskedApiKey} (${activeModel})`
+    ? `${providerShortLabel}: ${currentAiStatus.maskedApiKey} (${activeModel})`
     : `${providerLabel}: Belum ada API Key`;
   popupClearKeyBtn.hidden = !isKeySet;
 
@@ -393,15 +395,11 @@ async function handleSavePopupKey(event) {
   event.preventDefault();
   showAiFeedback('');
 
-  const provider = currentAiStatus?.provider === 'openai' ? 'openai' : 'gemini';
+  const provider = normalizeProvider(currentAiStatus?.provider);
+  const preset = getProviderPreset(provider);
   const key = normalizeApiKey(popupApiKeyInput.value);
   if (!key) {
-    showAiFeedback(
-      provider === 'openai'
-        ? 'Masukkan API Key OpenAI-Compatible yang valid.'
-        : 'Masukkan API Key Google AI Studio yang valid.',
-      true
-    );
+    showAiFeedback(`Masukkan API Key ${preset.label} yang valid.`, true);
     return;
   }
 
@@ -413,7 +411,7 @@ async function handleSavePopupKey(event) {
 }
 
 async function handleClearPopupKey() {
-  const provider = currentAiStatus?.provider === 'openai' ? 'openai' : 'gemini';
+  const provider = normalizeProvider(currentAiStatus?.provider);
   await clearAiApiKey(provider);
   await refreshAiStatus();
   renderAiCard();

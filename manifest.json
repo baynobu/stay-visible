@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "StayVisible — Visibility & Focus Blocker",
   "short_name": "StayVisible",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Whitelist-based blocker for Page Visibility API, focus/blur, mouse-leave, and anti-copy-paste, with multi-provider Vision AI, earphone whisper TTS, and thin highlights.",
   "permissions": [
     "activeTab",

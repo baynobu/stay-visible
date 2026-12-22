@@ -16,11 +16,14 @@ import {
   WIDGET_COMMAND_NAME,
   clearAiApiKey,
   getAiCredentials,
+  getProviderPreset,
+  isGeminiProvider,
   maskApiKey,
   normalizeApiKey,
   normalizeModelId,
   normalizeOpenAiBaseUrl,
   normalizeOpenAiModelId,
+  normalizeProvider,
   saveAiApiKey,
 } from '../shared/ai-config.js';
 
@@ -66,6 +69,7 @@ const aiOpenAiLiveWrap = document.getElementById('ai-openai-live-wrap');
 const aiOpenAiLiveSelect = document.getElementById('ai-openai-live-select');
 
 const aiLanguageSelect = document.getElementById('ai-language-select');
+const aiRequestTimeoutSelect = document.getElementById('ai-request-timeout');
 const aiAutoAnalyzeCheckbox = document.getElementById('ai-auto-analyze');
 const aiUseVisionCheckbox = document.getElementById('ai-use-vision');
 
@@ -84,6 +88,7 @@ const aiWidgetOpacityRange = document.getElementById('ai-widget-opacity');
 const aiWidgetOpacityLabel = document.getElementById('ai-widget-opacity-label');
 const aiWidgetCompactCheckbox = document.getElementById('ai-widget-compact');
 const aiAutoHideSelect = document.getElementById('ai-auto-hide');
+const aiAutoHideOnAnswerClickCheckbox = document.getElementById('ai-auto-hide-on-answer-click');
 
 const aiEnableHighlightCheckbox = document.getElementById('ai-enable-highlight');
 const aiHighlightStyleSelect = document.getElementById('ai-highlight-style');
@@ -252,37 +257,68 @@ function syncRangeLabels() {
   aiWidgetOpacityLabel.textContent = `${Math.round(Number(aiWidgetOpacityRange.value) * 100)}%`;
 }
 
+function getProviderApiKey(provider, credentials) {
+  if (!credentials) {
+    return null;
+  }
+  if (credentials.providerKeys?.[provider]) {
+    return credentials.providerKeys[provider];
+  }
+  if (provider === 'gemini') {
+    return credentials.apiKey || null;
+  }
+  if (provider === 'openai') {
+    return credentials.openaiApiKey || null;
+  }
+  return null;
+}
+
+function getEffectiveProviderModel(provider, ai) {
+  const preset = getProviderPreset(provider);
+  if (ai.providerModels?.[provider]) {
+    return ai.providerModels[provider];
+  }
+  if (preset.kind === 'gemini') {
+    return ai.model || DEFAULT_GEMINI_MODEL;
+  }
+  if (provider === 'openai' || provider === 'custom') {
+    return ai.openaiModel || preset.defaultModel;
+  }
+  return preset.defaultModel;
+}
+
 function renderAiSection() {
   const ai = currentSettings.ai || {};
-  const provider = ai.provider === 'openai' ? 'openai' : 'gemini';
-  const isOpenAi = provider === 'openai';
+  const provider = normalizeProvider(ai.provider);
+  const preset = getProviderPreset(provider);
+  const isGemini = preset.kind === 'gemini';
 
   aiProviderSelect.value = provider;
-  aiOpenAiUrlWrap.hidden = !isOpenAi;
-  aiOpenAiUrlInput.value = ai.openaiBaseUrl || DEFAULT_OPENAI_BASE_URL;
+  aiOpenAiUrlWrap.hidden = isGemini;
+  aiOpenAiUrlInput.value = preset.lockedBaseUrl
+    ? preset.defaultBaseUrl
+    : ai.openaiBaseUrl || DEFAULT_OPENAI_BASE_URL;
+  aiOpenAiUrlInput.readOnly = preset.lockedBaseUrl;
+  applyOpenAiUrlBtn.hidden = preset.lockedBaseUrl;
 
-  aiApiKeyLabel.textContent = isOpenAi
-    ? 'OpenAI-Compatible API Key'
-    : 'Google AI Studio API Key';
-  aiApiKeyInput.placeholder = isOpenAi
-    ? 'Enter OpenAI / Groq / OpenRouter Bearer API key...'
-    : 'Enter Gemini API key from Google AI Studio...';
+  aiApiKeyLabel.textContent = `${preset.label} API Key`;
+  aiApiKeyInput.placeholder = preset.keyPlaceholder;
 
-  const activeRawKey = isOpenAi ? currentCredentials?.openaiApiKey : currentCredentials?.apiKey;
+  const activeRawKey = getProviderApiKey(provider, currentCredentials);
   const masked = maskApiKey(activeRawKey);
   const isSet = Boolean(masked);
 
   aiKeyStatusEl.textContent = isSet
-    ? `${isOpenAi ? 'OpenAI' : 'Gemini'} (${masked})`
-    : `${isOpenAi ? 'OpenAI' : 'Gemini'} Not Set`;
+    ? `${preset.shortLabel} (${masked})`
+    : `${preset.shortLabel} Not Set`;
   aiKeyStatusEl.classList.toggle('is-set', isSet);
   aiKeyStatusEl.classList.toggle('is-unset', !isSet);
   clearKeyBtn.disabled = !isSet;
 
-  aiGeminiModelWrap.hidden = isOpenAi;
-  aiOpenAiModelWrap.hidden = !isOpenAi;
+  aiGeminiModelWrap.hidden = !isGemini;
+  aiOpenAiModelWrap.hidden = isGemini;
 
-  const geminiModel = ai.model || DEFAULT_GEMINI_MODEL;
+  const geminiModel = getEffectiveProviderModel('gemini', ai);
   const hasOption = Array.from(aiModelSelect.options).some(
     (opt) => opt.value !== 'custom' && opt.value === geminiModel
   );
@@ -295,9 +331,16 @@ function renderAiSection() {
     aiCustomModelInput.value = geminiModel;
   }
 
-  aiOpenAiModelInput.value = ai.openaiModel || DEFAULT_OPENAI_MODEL;
+  aiOpenAiModelInput.value = getEffectiveProviderModel(provider, ai);
+
+  if (!isGemini && aiOpenAiLiveSelect.options.length === 0 && preset.recommendedModels?.length > 0) {
+    populateLiveOpenAiModels(
+      preset.recommendedModels.map((id) => ({ id, displayName: `${id} (Recommended)` }))
+    );
+  }
 
   aiLanguageSelect.value = ai.language === 'en' ? 'en' : 'id';
+  aiRequestTimeoutSelect.value = String(ai.requestTimeoutSeconds ?? 45);
   aiAutoAnalyzeCheckbox.checked = Boolean(ai.autoAnalyze);
   aiUseVisionCheckbox.checked = ai.useVision !== false;
 
@@ -310,6 +353,7 @@ function renderAiSection() {
   aiWidgetOpacityRange.value = String(ai.widgetOpacity ?? 0.96);
   aiWidgetCompactCheckbox.checked = Boolean(ai.widgetCompact);
   aiAutoHideSelect.value = String(ai.autoHideSeconds ?? 0);
+  aiAutoHideOnAnswerClickCheckbox.checked = ai.autoHideOnAnswerClick !== false;
 
   aiEnableHighlightCheckbox.checked = Boolean(ai.enableHighlight);
   aiHighlightStyleSelect.value = ai.highlightStyle || 'ultra-thin';
@@ -402,11 +446,15 @@ async function handleFeatureChange(event) {
 async function handleProviderChange() {
   showKeyFeedback('');
   aiApiKeyInput.value = '';
-  const provider = aiProviderSelect.value === 'openai' ? 'openai' : 'gemini';
-  await saveAiPatch(
-    { provider },
-    `AI provider switched to ${provider === 'openai' ? 'OpenAI-Compatible' : 'Google Gemini'}.`
-  );
+  aiOpenAiLiveSelect.textContent = '';
+  aiOpenAiLiveWrap.hidden = true;
+  const provider = normalizeProvider(aiProviderSelect.value);
+  const preset = getProviderPreset(provider);
+  const aiPatch = { provider };
+  if (preset.lockedBaseUrl && preset.kind !== 'gemini') {
+    aiPatch.openaiBaseUrl = preset.defaultBaseUrl;
+  }
+  await saveAiPatch(aiPatch, `AI provider switched to ${preset.label}.`);
 }
 
 async function handleApplyOpenAiBaseUrl() {
@@ -418,15 +466,11 @@ async function handleSaveApiKey(event) {
   event.preventDefault();
   showKeyFeedback('');
 
-  const provider = aiProviderSelect.value === 'openai' ? 'openai' : 'gemini';
+  const provider = normalizeProvider(aiProviderSelect.value);
+  const preset = getProviderPreset(provider);
   const normalized = normalizeApiKey(aiApiKeyInput.value);
   if (!normalized) {
-    showKeyFeedback(
-      provider === 'openai'
-        ? 'Masukkan API Key OpenAI-Compatible yang valid.'
-        : 'Masukkan API Key Google AI Studio yang valid.',
-      true
-    );
+    showKeyFeedback(`Masukkan API Key ${preset.label} yang valid.`, true);
     return;
   }
 
@@ -435,12 +479,12 @@ async function handleSaveApiKey(event) {
   aiApiKeyInput.value = '';
   await notifySync();
   renderAiSection();
-  showKeyFeedback(`API Key tersimpan (${maskApiKey(normalized)}).`);
+  showKeyFeedback(`API Key ${preset.shortLabel} tersimpan (${maskApiKey(normalized)}).`);
   showToast('API Key saved.');
 }
 
 async function handleClearApiKey() {
-  const provider = aiProviderSelect.value === 'openai' ? 'openai' : 'gemini';
+  const provider = normalizeProvider(aiProviderSelect.value);
   await clearAiApiKey(provider);
   currentCredentials = await getAiCredentials();
   aiApiKeyInput.value = '';
@@ -452,14 +496,15 @@ async function handleClearApiKey() {
 
 async function handleTestConnection() {
   showKeyFeedback('');
-  const provider = aiProviderSelect.value === 'openai' ? 'openai' : 'gemini';
+  const provider = normalizeProvider(aiProviderSelect.value);
+  const preset = getProviderPreset(provider);
+  const isGemini = preset.kind === 'gemini';
   const draftKey = normalizeApiKey(aiApiKeyInput.value);
-  const selectedModel =
-    provider === 'openai'
-      ? normalizeOpenAiModelId(aiOpenAiModelInput.value)
-      : aiModelSelect.value === 'custom'
-        ? normalizeModelId(aiCustomModelInput.value)
-        : aiModelSelect.value;
+  const selectedModel = !isGemini
+    ? normalizeOpenAiModelId(aiOpenAiModelInput.value)
+    : aiModelSelect.value === 'custom'
+      ? normalizeModelId(aiCustomModelInput.value)
+      : aiModelSelect.value;
 
   testKeyBtn.disabled = true;
   testKeyBtn.textContent = 'Testing...';
@@ -468,10 +513,11 @@ async function handleTestConnection() {
     const res = await chrome.runtime.sendMessage({
       type: 'AI_TEST_KEY',
       provider,
-      openaiBaseUrl:
-        provider === 'openai'
-          ? normalizeOpenAiBaseUrl(aiOpenAiUrlInput.value)
-          : undefined,
+      openaiBaseUrl: !isGemini
+        ? preset.lockedBaseUrl
+          ? preset.defaultBaseUrl
+          : normalizeOpenAiBaseUrl(aiOpenAiUrlInput.value)
+        : undefined,
       apiKey: draftKey || undefined,
       model: selectedModel,
     });
@@ -479,7 +525,7 @@ async function handleTestConnection() {
       showKeyFeedback(res?.error || 'Koneksi gagal.', true);
       return;
     }
-    if (provider === 'openai') {
+    if (!isGemini) {
       populateLiveOpenAiModels(res.availableModels);
     } else {
       populateLiveGeminiModels(res.availableModels);
@@ -488,8 +534,7 @@ async function handleTestConnection() {
     const modelNote = res.modelFound
       ? `Model ${res.model} tersedia.`
       : `Terhubung (${res.totalModels} model ditemukan), namun ${res.model} tidak tercantum di daftar.`;
-    const label = provider === 'openai' ? 'OpenAI-Compatible' : 'Google AI Studio';
-    showKeyFeedback(`Koneksi ${label} berhasil. ${modelNote}`, !res.modelFound);
+    showKeyFeedback(`Koneksi ${preset.label} berhasil. ${modelNote}`, !res.modelFound);
   } catch (err) {
     showKeyFeedback(`Gagal menguji koneksi: ${String(err)}`, true);
   } finally {
@@ -500,16 +545,17 @@ async function handleTestConnection() {
 
 async function handleLoadLiveModels() {
   showKeyFeedback('');
-  const provider = aiProviderSelect.value === 'openai' ? 'openai' : 'gemini';
+  const provider = normalizeProvider(aiProviderSelect.value);
+  const preset = getProviderPreset(provider);
+  const isGemini = preset.kind === 'gemini';
   const draftKey = normalizeApiKey(aiApiKeyInput.value);
-  const selectedModel =
-    provider === 'openai'
-      ? normalizeOpenAiModelId(aiOpenAiModelInput.value)
-      : aiModelSelect.value === 'custom'
-        ? normalizeModelId(aiCustomModelInput.value)
-        : aiModelSelect.value;
+  const selectedModel = !isGemini
+    ? normalizeOpenAiModelId(aiOpenAiModelInput.value)
+    : aiModelSelect.value === 'custom'
+      ? normalizeModelId(aiCustomModelInput.value)
+      : aiModelSelect.value;
 
-  const activeBtn = provider === 'openai' ? loadOpenAiModelsBtn : loadModelsBtn;
+  const activeBtn = !isGemini ? loadOpenAiModelsBtn : loadModelsBtn;
   activeBtn.disabled = true;
   activeBtn.textContent = 'Loading...';
 
@@ -517,10 +563,11 @@ async function handleLoadLiveModels() {
     const res = await chrome.runtime.sendMessage({
       type: 'AI_LIST_MODELS',
       provider,
-      openaiBaseUrl:
-        provider === 'openai'
-          ? normalizeOpenAiBaseUrl(aiOpenAiUrlInput.value)
-          : undefined,
+      openaiBaseUrl: !isGemini
+        ? preset.lockedBaseUrl
+          ? preset.defaultBaseUrl
+          : normalizeOpenAiBaseUrl(aiOpenAiUrlInput.value)
+        : undefined,
       apiKey: draftKey || undefined,
       model: selectedModel,
     });
@@ -529,9 +576,9 @@ async function handleLoadLiveModels() {
       return;
     }
     const total = Array.isArray(res.availableModels) ? res.availableModels.length : 0;
-    if (provider === 'openai') {
+    if (!isGemini) {
       populateLiveOpenAiModels(res.availableModels);
-      showKeyFeedback(`Ditemukan ${total} model OpenAI-compatible aktif.`);
+      showKeyFeedback(`Ditemukan ${total} model ${preset.shortLabel} aktif.`);
     } else {
       const extraCount = populateLiveGeminiModels(res.availableModels);
       showKeyFeedback(
@@ -551,22 +598,42 @@ async function handleLoadLiveModels() {
 async function handleModelChange() {
   if (aiModelSelect.value === 'custom') {
     aiCustomModelWrap.hidden = false;
-    aiCustomModelInput.value = currentSettings.ai?.model || '';
+    aiCustomModelInput.value = getEffectiveProviderModel('gemini', currentSettings.ai || {});
     aiCustomModelInput.focus();
     return;
   }
   aiCustomModelWrap.hidden = true;
-  await saveAiPatch({ model: aiModelSelect.value }, `Model set to ${aiModelSelect.value}.`);
+  const model = aiModelSelect.value;
+  await saveAiPatch(
+    {
+      model,
+      providerModels: { ...(currentSettings.ai?.providerModels || {}), gemini: model },
+    },
+    `Model set to ${model}.`
+  );
 }
 
 async function handleApplyCustomModel() {
   const model = normalizeModelId(aiCustomModelInput.value);
-  await saveAiPatch({ model }, `Model set to ${model}.`);
+  await saveAiPatch(
+    {
+      model,
+      providerModels: { ...(currentSettings.ai?.providerModels || {}), gemini: model },
+    },
+    `Model set to ${model}.`
+  );
 }
 
 async function handleApplyOpenAiModel() {
+  const provider = normalizeProvider(aiProviderSelect.value);
   const openaiModel = normalizeOpenAiModelId(aiOpenAiModelInput.value);
-  await saveAiPatch({ openaiModel }, `OpenAI model set to ${openaiModel}.`);
+  await saveAiPatch(
+    {
+      openaiModel,
+      providerModels: { ...(currentSettings.ai?.providerModels || {}), [provider]: openaiModel },
+    },
+    `${getProviderPreset(provider).shortLabel} model set to ${openaiModel}.`
+  );
 }
 
 async function handleOpenAiLiveModelPick() {
@@ -582,6 +649,7 @@ async function handleAnalysisSettingsChange() {
   await saveAiPatch(
     {
       language: aiLanguageSelect.value === 'en' ? 'en' : 'id',
+      requestTimeoutSeconds: Number(aiRequestTimeoutSelect.value),
       autoAnalyze: aiAutoAnalyzeCheckbox.checked,
       useVision: aiUseVisionCheckbox.checked,
     },
@@ -610,6 +678,7 @@ async function handleAppearanceSettingsChange() {
       widgetOpacity: Number(aiWidgetOpacityRange.value),
       widgetCompact: aiWidgetCompactCheckbox.checked,
       autoHideSeconds: Number(aiAutoHideSelect.value),
+      autoHideOnAnswerClick: aiAutoHideOnAnswerClickCheckbox.checked,
     },
     'Widget appearance saved.'
   );
@@ -866,6 +935,7 @@ async function init() {
   aiOpenAiLiveSelect.addEventListener('change', handleOpenAiLiveModelPick);
 
   aiLanguageSelect.addEventListener('change', handleAnalysisSettingsChange);
+  aiRequestTimeoutSelect.addEventListener('change', handleAnalysisSettingsChange);
   aiAutoAnalyzeCheckbox.addEventListener('change', handleAnalysisSettingsChange);
   aiUseVisionCheckbox.addEventListener('change', handleAnalysisSettingsChange);
 
@@ -882,6 +952,7 @@ async function init() {
   aiWidgetOpacityRange.addEventListener('change', handleAppearanceSettingsChange);
   aiWidgetCompactCheckbox.addEventListener('change', handleAppearanceSettingsChange);
   aiAutoHideSelect.addEventListener('change', handleAppearanceSettingsChange);
+  aiAutoHideOnAnswerClickCheckbox.addEventListener('change', handleAppearanceSettingsChange);
 
   aiEnableHighlightCheckbox.addEventListener('change', handleHighlightSettingsChange);
   aiHighlightStyleSelect.addEventListener('change', handleHighlightSettingsChange);

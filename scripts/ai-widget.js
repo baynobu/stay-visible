@@ -75,6 +75,8 @@
     widgetOpacity: 0.96,
     widgetCompact: false,
     autoHideSeconds: 0,
+    autoHideOnAnswerClick: true,
+    recommendedModels: ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.1-pro-preview'],
     shortcut: 'Alt+Shift+S',
   };
 
@@ -532,6 +534,26 @@
       opacity: 0.45;
       cursor: not-allowed;
     }
+    .sv-model-select {
+      max-width: 140px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid #2b3452;
+      background: #171d33;
+      color: #c4b5fd;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+      text-overflow: ellipsis;
+    }
+    .sv-model-select:focus {
+      border-color: #8b5cf6;
+    }
+    .sv-panel.is-compact .sv-model-select {
+      max-width: 104px;
+    }
   `;
   shadow.appendChild(styleEl);
 
@@ -555,9 +577,11 @@
   const headerTitle = document.createElement('span');
   headerTitle.className = 'sv-title';
   headerTitle.textContent = 'Assistant';
-  const modelPill = document.createElement('span');
-  modelPill.className = 'sv-model-pill';
-  brand.append(headerDot, headerTitle, modelPill);
+  const modelSelect = document.createElement('select');
+  modelSelect.className = 'sv-model-select';
+  modelSelect.title = 'Ganti model AI';
+  modelSelect.setAttribute('aria-label', 'Pilih model AI');
+  brand.append(headerDot, headerTitle, modelSelect);
 
   const headerActions = document.createElement('div');
   headerActions.className = 'sv-header-actions';
@@ -628,7 +652,12 @@
   summaryTabBtn.className = 'sv-tab';
   summaryTabBtn.textContent = 'Ringkasan';
 
-  tabs.append(smartTabBtn, summaryTabBtn);
+  const allQuestionsTabBtn = document.createElement('button');
+  allQuestionsTabBtn.type = 'button';
+  allQuestionsTabBtn.className = 'sv-tab';
+  allQuestionsTabBtn.textContent = 'Semua Soal';
+
+  tabs.append(smartTabBtn, allQuestionsTabBtn, summaryTabBtn);
 
   const selectionChip = document.createElement('span');
   selectionChip.className = 'sv-sel-chip';
@@ -935,7 +964,7 @@
     return document.body || document.documentElement;
   }
 
-  function collectViewportPrioritizedText(root) {
+  function collectViewportPrioritizedText(root, fullPage = false) {
     if (!root) {
       return '';
     }
@@ -973,6 +1002,11 @@
         }
 
         const chunk = { parent, text: current.nodeValue };
+        if (fullPage) {
+          nearViewport.push(chunk);
+          previousChunk = chunk;
+          continue;
+        }
         let isNear = false;
         if (typeof parent.getBoundingClientRect === 'function') {
           try {
@@ -998,13 +1032,20 @@
           .filter(Boolean)
           .join('\n');
 
-      const visible = formatChunks(nearViewport);
-      if (visible.length >= 40) {
-        return visible;
-      }
-      const combined = formatChunks([...nearViewport, ...fallbackChunks]);
-      if (combined) {
-        return combined;
+      if (fullPage) {
+        const fullText = formatChunks(nearViewport);
+        if (fullText) {
+          return fullText;
+        }
+      } else {
+        const visible = formatChunks(nearViewport);
+        if (visible.length >= 40) {
+          return visible;
+        }
+        const combined = formatChunks([...nearViewport, ...fallbackChunks]);
+        if (combined) {
+          return combined;
+        }
       }
     } catch {
       // Fall back to innerText below
@@ -1015,14 +1056,15 @@
       .trim();
   }
 
-  function extractPageContext(preferredSelection = '') {
+  function extractPageContext(preferredSelection = '', mode = 'smart') {
     const preferred =
       typeof preferredSelection === 'string' ? preferredSelection.trim() : '';
     const liveSelection = window.getSelection ? window.getSelection().toString().trim() : '';
     const selection = preferred || liveSelection;
 
-    const root = findPrimaryContainer();
-    let text = collectViewportPrioritizedText(root);
+    const fullPage = mode === 'all-questions';
+    const root = fullPage ? (document.body || findPrimaryContainer()) : findPrimaryContainer();
+    let text = collectViewportPrioritizedText(root, fullPage);
 
     try {
       if (typeof document.querySelectorAll === 'function') {
@@ -1073,13 +1115,41 @@
     return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  function buildPhraseRegex(phrase) {
-    const normalized = String(phrase || '').replace(/\s+/g, ' ').trim();
+  function phraseToRegexSource(phrase) {
+    const normalized = String(phrase || '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (normalized.length < 2) {
       return null;
     }
-    const parts = normalized.split(' ').map(escapeRegex);
-    return new RegExp(parts.join('\\s+'), 'gi');
+    return normalized
+      .split(' ')
+      .map((token) =>
+        escapeRegex(token)
+          .replace(/['’‘]/g, "['’‘]")
+          .replace(/["”“]/g, '["”“]')
+      )
+      .join('\\s+');
+  }
+
+  function buildCombinedPhraseRegex(phrases) {
+    const sources = [];
+    for (const phrase of phrases) {
+      const src = phraseToRegexSource(phrase);
+      if (src) {
+        sources.push(src);
+      }
+    }
+    if (sources.length === 0) {
+      return null;
+    }
+    return new RegExp(`(?:${sources.join('|')})`, 'gi');
+  }
+
+  function buildPhraseRegex(phrase) {
+    const src = phraseToRegexSource(phrase);
+    return src ? new RegExp(src, 'gi') : null;
   }
 
   function isHighlightableTextNode(node) {
@@ -1283,6 +1353,17 @@
       .filter((p) => typeof p === 'string' && p.trim().length >= 2)
       .sort((a, b) => b.length - a.length);
 
+    const combinedRegex = buildCombinedPhraseRegex(sorted);
+    if (!combinedRegex) {
+      return 0;
+    }
+
+    const primaryRoot = findPrimaryContainer();
+    const scanRoots =
+      primaryRoot && primaryRoot !== document.body
+        ? [primaryRoot, document.body]
+        : [document.body];
+
     const supportsCustomHighlight =
       typeof CSS !== 'undefined' &&
       CSS.highlights &&
@@ -1292,20 +1373,16 @@
 
     if (supportsCustomHighlight) {
       try {
-        const textNodes = collectTextNodes(document.body);
         const ranges = [];
-        for (const phrase of sorted) {
-          const regex = buildPhraseRegex(phrase);
-          if (!regex) {
-            continue;
-          }
+        for (const root of scanRoots) {
+          const textNodes = collectTextNodes(root);
           for (const node of textNodes) {
             const text = node.nodeValue;
-            regex.lastIndex = 0;
+            combinedRegex.lastIndex = 0;
             let match;
-            while ((match = regex.exec(text)) !== null) {
+            while ((match = combinedRegex.exec(text)) !== null) {
               if (!match[0]) {
-                regex.lastIndex += 1;
+                combinedRegex.lastIndex += 1;
                 continue;
               }
               const range = document.createRange();
@@ -1320,7 +1397,7 @@
               break;
             }
           }
-          if (ranges.length >= 60) {
+          if (ranges.length > 0) {
             break;
           }
         }
@@ -1334,17 +1411,16 @@
     }
 
     let totalApplied = 0;
-    for (const phrase of sorted) {
-      const regex = buildPhraseRegex(phrase);
-      if (!regex) {
-        continue;
-      }
-      const textNodes = collectTextNodes(document.body);
+    for (const root of scanRoots) {
+      const textNodes = collectTextNodes(root);
       for (const node of textNodes) {
         if (!node.parentNode) {
           continue;
         }
-        totalApplied += applyRegexToTextNodeSpan(node, regex);
+        totalApplied += applyRegexToTextNodeSpan(node, combinedRegex);
+      }
+      if (totalApplied > 0) {
+        break;
       }
     }
     return totalApplied;
@@ -1415,8 +1491,29 @@
       headerDot.classList.add('is-unset');
     }
 
-    modelPill.textContent = activeModel;
-    modelPill.title = activeModel;
+    const modelOptions = [];
+    const seenModels = new Set();
+    const candidates = [
+      activeModel,
+      ...(Array.isArray(status.recommendedModels) ? status.recommendedModels : []),
+    ];
+    for (const id of candidates) {
+      if (typeof id === 'string' && id.trim() && !seenModels.has(id.trim())) {
+        seenModels.add(id.trim());
+        modelOptions.push(id.trim());
+      }
+    }
+    modelSelect.textContent = '';
+    for (const id of modelOptions) {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = id;
+      modelSelect.appendChild(opt);
+    }
+    modelSelect.value = activeModel;
+    modelSelect.disabled = loading;
+    modelSelect.title = `${status.providerLabel || status.provider} • ${activeModel}`;
+
     shortcutBadge.textContent = shortcutText;
     shortcutBadge.hidden = !status.shortcut;
 
@@ -1426,6 +1523,7 @@
     clearHlBtn.hidden = highlightCount <= 0;
 
     smartTabBtn.classList.toggle('is-active', activeMode === 'smart');
+    allQuestionsTabBtn.classList.toggle('is-active', activeMode === 'all-questions');
     summaryTabBtn.classList.toggle('is-active', activeMode === 'summary');
     urlBanner.hidden = !urlChanged;
 
@@ -1442,10 +1540,7 @@
       box.className = 'sv-state-box';
       const title = document.createElement('div');
       title.className = 'sv-state-title';
-      title.textContent =
-        status.provider === 'openai'
-          ? 'API Key OpenAI-Compatible Belum Diatur'
-          : 'API Key Google AI Studio Belum Diatur';
+      title.textContent = `API Key ${status.providerLabel || (status.provider === 'gemini' ? 'Google Gemini' : 'AI Provider')} Belum Diatur`;
       const desc = document.createElement('p');
       desc.className = 'sv-state-desc';
       desc.textContent =
@@ -1578,7 +1673,7 @@
     urlChanged = false;
     render();
 
-    const context = extractPageContext(preferredSelection);
+    const context = extractPageContext(preferredSelection, mode);
     let captureId = null;
     if (preCaptured && typeof preCaptured === 'object') {
       captureId = preCaptured.captureId || null;
@@ -1730,11 +1825,38 @@
     analyzePage(activeMode === 'question' ? 'smart' : activeMode);
   });
 
+  modelSelect.addEventListener('change', async () => {
+    const nextModel = modelSelect.value;
+    if (!nextModel) {
+      return;
+    }
+    const res = await sendRuntimeMessage({
+      type: 'AI_SET_MODEL',
+      provider: status.provider,
+      model: nextModel,
+    });
+    if (res && res.ok) {
+      status = { ...status, ...res };
+      if (resultData) {
+        analyzePage(activeMode === 'question' ? 'smart' : activeMode);
+      } else {
+        render();
+      }
+    }
+  });
+
   smartTabBtn.addEventListener('click', () => {
     if (activeMode === 'smart' && resultData && !urlChanged) {
       return;
     }
     analyzePage('smart');
+  });
+
+  allQuestionsTabBtn.addEventListener('click', () => {
+    if (activeMode === 'all-questions' && resultData && !urlChanged) {
+      return;
+    }
+    analyzePage('all-questions');
   });
 
   summaryTabBtn.addEventListener('click', () => {
@@ -1815,6 +1937,49 @@
     { capture: true }
   );
 
+  function isExamAnswerElement(target) {
+    if (!target || typeof target.matches !== 'function') {
+      return false;
+    }
+    if (target === host || (typeof host.contains === 'function' && host.contains(target))) {
+      return false;
+    }
+    if (target.matches('input[type="radio"], input[type="checkbox"]')) {
+      return true;
+    }
+    if (typeof target.closest === 'function') {
+      if (
+        target.closest(
+          'input[type="radio"], input[type="checkbox"], [role="radio"], [role="checkbox"], [data-option], [data-choice]'
+        )
+      ) {
+        return true;
+      }
+      const labelEl = target.closest('label');
+      if (labelEl && labelEl.querySelector('input[type="radio"], input[type="checkbox"]')) {
+        return true;
+      }
+      if (
+        target.closest(
+          '.option, .answer, .choice, [class*="pilihan"], [class*="opsi"], [class*="jawaban"]'
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const handleExamAnswerClick = (event) => {
+    if (uiState !== 'open' || status.autoHideOnAnswerClick === false) {
+      return;
+    }
+    if (isExamAnswerElement(event.target)) {
+      hideWidget();
+    }
+  };
+  document.addEventListener('click', handleExamAnswerClick, { capture: true, passive: true });
+
   const handleSelectionChange = () => {
     if (uiState === 'open') {
       refreshSelectionChip();
@@ -1847,6 +2012,7 @@
     clearTimeout(copyTimer);
     clearThinHighlights();
     stopFallbackSpeech();
+    document.removeEventListener('click', handleExamAnswerClick, { capture: true });
     document.removeEventListener('selectionchange', handleSelectionChange);
     window.removeEventListener('popstate', checkUrlChange);
     window.removeEventListener('hashchange', checkUrlChange);
