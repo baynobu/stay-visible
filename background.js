@@ -7,6 +7,7 @@ import {
   findMatchingRule,
   getEnabledScriptFiles,
   getSettings,
+  saveSettings,
 } from './shared/config.js';
 import {
   AI_CREDENTIALS_STORAGE_KEY,
@@ -26,6 +27,8 @@ import {
   extractHighlightMarkers,
   extractWhisperSummary,
   getAiCredentials,
+  getProviderPreset,
+  isGeminiProvider,
   normalizeApiKey,
   normalizeModelId,
   normalizeOpenAiBaseUrl,
@@ -165,6 +168,11 @@ function buildPublicAiStatus(settings, credentials, shortcuts) {
   return {
     ok: true,
     provider: resolved.provider,
+    providerLabel: resolved.providerLabel,
+    providerShortLabel: resolved.providerShortLabel,
+    providerKind: resolved.providerKind,
+    lockedBaseUrl: resolved.lockedBaseUrl,
+    recommendedModels: resolved.recommendedModels,
     apiKeyStatus: resolved.apiKeyStatus,
     maskedApiKey: resolved.maskedApiKey,
     geminiKeyStatus: resolved.geminiKeyStatus,
@@ -175,6 +183,8 @@ function buildPublicAiStatus(settings, credentials, shortcuts) {
     activeModel: resolved.activeModel,
     openaiBaseUrl: resolved.openaiBaseUrl,
     openaiModel: resolved.openaiModel,
+    providerModels: resolved.providerModels,
+    requestTimeoutSeconds: resolved.requestTimeoutSeconds,
     autoAnalyze: resolved.autoAnalyze,
     startMinimized: resolved.startMinimized,
     useVision: resolved.useVision,
@@ -190,6 +200,7 @@ function buildPublicAiStatus(settings, credentials, shortcuts) {
     widgetOpacity: resolved.widgetOpacity,
     widgetCompact: resolved.widgetCompact,
     autoHideSeconds: resolved.autoHideSeconds,
+    autoHideOnAnswerClick: resolved.autoHideOnAnswerClick,
     shortcut: shortcutMap.toggle || '',
     shortcuts: {
       toggle: shortcutMap.toggle || '',
@@ -547,7 +558,8 @@ function formatProviderHttpError(provider, statusCode, data) {
         ? data.message.trim()
         : '';
 
-  const providerLabel = provider === 'openai' ? 'API OpenAI-compatible' : 'Gemini API';
+  const preset = getProviderPreset(provider);
+  const providerLabel = preset.label;
 
   if (statusCode === 400) {
     return apiMessage
@@ -709,7 +721,7 @@ async function requestGeminiCompletion(config, payloadBody, signal, modelOverrid
 }
 
 async function requestOpenAiCompletion(config, payloadBody, signal) {
-  const response = await fetch(buildOpenAiChatUrl(config.openaiBaseUrl), {
+  const response = await fetch(buildOpenAiChatUrl(config.endpointBase), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -725,7 +737,7 @@ async function requestOpenAiCompletion(config, payloadBody, signal) {
       status: response.status,
       rawErrorMessage: typeof data?.error?.message === 'string' ? data.error.message : '',
       code: `HTTP_${response.status}`,
-      error: formatProviderHttpError('openai', response.status, data),
+      error: formatProviderHttpError(config.provider, response.status, data),
     };
   }
   return parseOpenAiResponse(data);
@@ -747,10 +759,7 @@ async function handleAnalyzePage(message, sender) {
     return {
       ok: false,
       code: 'API_KEY_UNSET',
-      error:
-        config.provider === 'openai'
-          ? 'API Key OpenAI-Compatible belum diatur.'
-          : 'API Key Google AI Studio belum diatur.',
+      error: `API Key ${config.providerLabel} belum diatur.`,
     };
   }
 
@@ -782,17 +791,18 @@ async function handleAnalyzePage(message, sender) {
     includeHighlights: Boolean(config.enableHighlight),
   };
 
-  const built =
-    config.provider === 'openai'
-      ? buildOpenAiAnalysisPayload({ ...promptInputArgs, model: config.openaiModel })
-      : buildPageAnalysisPayload(promptInputArgs);
+  const isOpenAiKind = config.providerKind === 'openai';
+  const built = isOpenAiKind
+    ? buildOpenAiAnalysisPayload({ ...promptInputArgs, model: config.activeModel })
+    : buildPageAnalysisPayload(promptInputArgs);
 
   if (!built.ok) {
     return { ok: false, code: built.code, error: built.error };
   }
 
+  const timeoutMs = config.requestTimeoutMs || AI_LIMITS.requestTimeoutMs;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), AI_LIMITS.requestTimeoutMs);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     let usedVision = built.usedVision;
@@ -802,13 +812,13 @@ async function handleAnalyzePage(message, sender) {
     let fallbackFrom = null;
     let result;
 
-    if (config.provider === 'openai') {
+    if (isOpenAiKind) {
       result = await requestOpenAiCompletion(config, built.body, controller.signal);
       if (usedVision && isOpenAiVisionUnsupportedError(result)) {
         const fallbackBuilt = buildOpenAiAnalysisPayload({
           ...promptInputArgs,
           image: null,
-          model: config.openaiModel,
+          model: config.activeModel,
         });
         if (fallbackBuilt.ok) {
           usedVision = false;
@@ -819,7 +829,7 @@ async function handleAnalyzePage(message, sender) {
       }
     } else {
       result = await executeGeminiWithFallback({
-        model: config.model,
+        model: config.activeModel,
         signal: controller.signal,
         requestFn: (targetModel) =>
           requestGeminiCompletion(config, built.body, controller.signal, targetModel),
@@ -865,13 +875,12 @@ async function handleAnalyzePage(message, sender) {
       usedVision,
     };
   } catch (err) {
-    const providerLabel =
-      config.provider === 'openai' ? 'API OpenAI-compatible' : 'Google AI Studio';
+    const providerLabel = config.providerLabel || 'AI Provider';
     if (err && err.name === 'AbortError') {
       return {
         ok: false,
         code: 'TIMEOUT',
-        error: `Permintaan ke ${providerLabel} timeout (${Math.round(AI_LIMITS.requestTimeoutMs / 1000)} detik).`,
+        error: `Permintaan ke ${providerLabel} timeout (${Math.round(timeoutMs / 1000)} detik).`,
       };
     }
     return {
@@ -887,19 +896,19 @@ async function handleAnalyzePage(message, sender) {
 async function handleTestApiKey(message) {
   const [settings, credentials] = await Promise.all([getSettings(), getAiCredentials()]);
   const provider = normalizeProvider(message.provider || settings.ai?.provider);
+  const preset = getProviderPreset(provider);
+  const isGemini = preset.kind === 'gemini';
 
-  const candidateKey =
-    normalizeApiKey(message.apiKey) ||
-    (provider === 'openai' ? credentials.openaiApiKey : credentials.apiKey);
+  const storedKey =
+    credentials.providerKeys?.[provider] ||
+    (provider === 'gemini' ? credentials.apiKey : provider === 'openai' ? credentials.openaiApiKey : null);
+  const candidateKey = normalizeApiKey(message.apiKey) || storedKey;
 
   if (!candidateKey) {
     return {
       ok: false,
       code: 'API_KEY_UNSET',
-      error:
-        provider === 'openai'
-          ? 'Masukkan API Key OpenAI-Compatible terlebih dahulu.'
-          : 'Masukkan API Key Google AI Studio terlebih dahulu.',
+      error: `Masukkan API Key ${preset.label} terlebih dahulu.`,
     };
   }
 
@@ -907,9 +916,13 @@ async function handleTestApiKey(message) {
   const timer = setTimeout(() => controller.abort(), AI_LIMITS.testTimeoutMs);
 
   try {
-    if (provider === 'openai') {
-      const baseUrl = normalizeOpenAiBaseUrl(message.openaiBaseUrl || settings.ai?.openaiBaseUrl);
-      const targetModel = normalizeOpenAiModelId(message.model || settings.ai?.openaiModel);
+    if (!isGemini) {
+      const baseUrl = preset.lockedBaseUrl
+        ? preset.defaultBaseUrl
+        : normalizeOpenAiBaseUrl(message.openaiBaseUrl || settings.ai?.openaiBaseUrl);
+      const targetModel = normalizeOpenAiModelId(
+        message.model || settings.ai?.providerModels?.[provider] || preset.defaultModel
+      );
       const response = await fetch(buildOpenAiModelsUrl(baseUrl), {
         method: 'GET',
         headers: {
@@ -924,7 +937,7 @@ async function handleTestApiKey(message) {
           ok: false,
           provider,
           status: response.status,
-          error: formatProviderHttpError('openai', response.status, data),
+          error: formatProviderHttpError(provider, response.status, data),
         };
       }
 
@@ -979,11 +992,10 @@ async function handleTestApiKey(message) {
       availableModels,
     };
   } catch (err) {
-    const label = provider === 'openai' ? 'API OpenAI-compatible' : 'Google AI Studio';
     if (err && err.name === 'AbortError') {
       return {
         ok: false,
-        error: `Koneksi uji ke ${label} timeout.`,
+        error: `Koneksi uji ke ${preset.label} timeout.`,
       };
     }
     return {
@@ -1276,6 +1288,33 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse(buildPublicAiStatus(settings, credentials, shortcuts));
       })
       .catch((err) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+
+  if (message.type === 'AI_SET_MODEL') {
+    (async () => {
+      const settings = await getSettings();
+      const provider = normalizeProvider(message.provider || settings.ai?.provider);
+      const isGemini = isGeminiProvider(provider);
+      const nextModel = isGemini
+        ? normalizeModelId(message.model)
+        : normalizeOpenAiModelId(message.model);
+
+      const nextProviderModels = {
+        ...(settings.ai?.providerModels || {}),
+        [provider]: nextModel,
+      };
+      const aiPatch = {
+        providerModels: nextProviderModels,
+        ...(isGemini ? { model: nextModel } : { openaiModel: nextModel }),
+      };
+      const updatedSettings = await saveSettings({ ai: aiPatch });
+      const [credentials, shortcuts] = await Promise.all([
+        getAiCredentials(),
+        getWidgetShortcuts(),
+      ]);
+      sendResponse(buildPublicAiStatus(updatedSettings, credentials, shortcuts));
+    })().catch((err) => sendResponse({ ok: false, error: String(err) }));
     return true;
   }
 
